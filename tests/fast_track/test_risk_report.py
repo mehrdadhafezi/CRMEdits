@@ -85,6 +85,17 @@ class RiskReportTest(unittest.TestCase):
         for suite in ("finance", "ui", "access", "ledger", "schema", "mis"):
             self.assertEqual(plan["suites"][suite], "REQUIRED")
 
+    def test_sale_fulfilment_hooks_require_shared_native_coverage(self):
+        for path in ["includes/class-sn-campaign-tracking.php", "includes/class-sn-product-flow.php"]:
+            self.write(path, "<?php if (SN_Invoice_Merge::group($invoice_id,true)) return;\n")
+        selected = self.report(self.snapshot("canonical merge sale hooks"))
+        self.assertEqual(selected["risk"], "HIGH")
+        self.assertIn("shared", selected["affected_domains"])
+        with patch("fast_track_ci.invoice_merge_ci.scope", return_value=True):
+            plan, _ = self.orchestration(selected)
+        self.assertTrue(plan["finance"] and plan["finance_review"] and plan["hr_native"])
+        self.assertTrue(all(value == "REQUIRED" for value in plan["suites"].values()))
+
     def test_reviewed_audit_scope_stays_high_and_needs_actual_safety_proof(self):
         self.audit_fixture()
         selected = self.report(self.snapshot("standalone audit tooling"))

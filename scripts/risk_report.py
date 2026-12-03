@@ -66,6 +66,7 @@ CORE_FILES = {
     "assets/js/public-shell.js", "assets/js/public-manager.js", "assets/js/public-supervisor.js", "assets/js/admin.js",
     "includes/class-sn-sms.php", "includes/class-sn-dot-flow.php",
     "includes/class-sn-operations-flow.php",
+    "includes/class-sn-campaign-tracking.php", "includes/class-sn-product-flow.php",
 }
 SENSITIVE_PATHS = {
     "finance": r"finance|payment|invoice|receipt|gateway|seller|subscription|conversion|converter|catalog|project",
