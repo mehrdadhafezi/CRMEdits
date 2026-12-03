@@ -589,6 +589,7 @@
     "tests/invoice-merge/native.php",
     "tests/invoice-merge/projection.php",
     "tests/payments/finance-capacity-ui.cjs",
+    "tests/payments/finance-query-native.php",
     "tests/payments/gateway-manual-browser.cjs",
     "tests/payments/gateway-manual-native.php",
     "tests/payments/gateway-manual-race.php",
@@ -662,6 +663,7 @@
     "tests/products/product-settings-browser.cjs": "95b5bf6db603f6b778da12ce746ed1a667bd756fa1689006e16bfb69d9d76f30",
     "tests/products/product-sms-race.php": "59dffdf11df698bbb9c56eae6fa17d7dbb6e030cb87eab8f23809a32a0c15174",
     "tests/products/product-sms-races.py": "97195b65aa1693ecd729956db0b8846f5dacaea0c7a6ac2225bc564224150640",
-    "tests/reporting/invoice-financial-browser.cjs": "3959eb7a060178873b722495ebc9b7e2d6e10725d515bba31d13abd8c20de6b9"
+    "tests/reporting/invoice-financial-browser.cjs": "3959eb7a060178873b722495ebc9b7e2d6e10725d515bba31d13abd8c20de6b9",
+    "tests/payments/finance-query-native.php": "301159cdd6fc8a0779ab5f3d7356e06dca8068f16280cfa2fc156f91b7540c69"
   }
 }
