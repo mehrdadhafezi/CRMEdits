@@ -120,6 +120,24 @@ event keys and escaping. Never run these fixtures on production or a data clone.
 Record exact runtime fingerprints and completed results in the private handoff.
 Remote CI is a separate required gate, not implied by local results.
 
+## CI delivery
+
+The owner subsequently authorized commit, PR and Git merge, with production
+execution still excluded. The candidate targets main at
+`59e5ecd64de8855403d21c3bd5bc64d4e2a8bfdc` and retains the installed 247 ancestor
+from PR 34. The exact 248 profile pins all 128 deployable members and the
+validation inputs. Historical profiles remain unchanged; their unit tests read
+the corresponding historical Git blobs.
+
+The full four-entry Finance upgrade matrix and all existing HR, MIS, ledger,
+gateway, reporting, tracking, invoice-edit and stage-display gates remain
+required. The HR job additionally runs `scripts/test-invoice-merge.py` against
+a freshly packaged ZIP in disposable Docker WordPress/MySQL containers, without
+published ports or external container network access. The runtime mount is
+read-only, all identities are synthetic, and only sanitized JSON/viewport proof
+is uploaded. Native proof is bound to the exact tested Git merge revision and
+the complete runtime fingerprint. No production manifest or export is published.
+
 The implementation was checked against primary WordPress documentation for
 [authentication cookies](https://developer.wordpress.org/reference/functions/wp_generate_auth_cookie/),
 [session-bound nonces](https://developer.wordpress.org/reference/functions/wp_create_nonce/),

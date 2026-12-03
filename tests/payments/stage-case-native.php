@@ -4,7 +4,7 @@ ob_start();require dirname(__DIR__).'/hr/native-support.php';
 if (getenv('SN_STAGE_CASE_LOCAL') === 'YES') {
     if (PHP_SAPI !== 'cli' || !defined('SN_STAGE_CASE_TEST_SANDBOX') || !SN_STAGE_CASE_TEST_SANDBOX
         || WP_ENVIRONMENT_TYPE !== 'local' || !preg_match('/^sn_case_[a-f0-9]+_test$/D',DB_NAME)
-        || realpath(ABSPATH) !== '/var/www/html' || SN_VERSION !== '2.0.247') { throw new RuntimeException('Fresh local stage sandbox required'); }
+        || realpath(ABSPATH) !== '/var/www/html' || SN_VERSION !== '2.0.248') { throw new RuntimeException('Fresh local stage sandbox required'); }
     if (!defined('DOING_AJAX')) { define('DOING_AJAX',true); }
     $GLOBALS['hr239_root']='/evidence';$GLOBALS['hr239_output']='/evidence';sn_bootstrap_plugin_instance(true);
 } else { hr239_bootstrap(); }
