@@ -1,4 +1,4 @@
-# Canonical invoice overlay — 2.0.248
+# Canonical invoice overlay — 2.0.249
 
 ## Verified implementation scope
 
@@ -112,7 +112,7 @@ recovery; never overwrite another customer's or later legitimate rows.
 
 `tests/invoice-merge/projection.php` is a pure synthetic exact-money regression.
 `native.php` requires a fresh local synthetic WordPress/MySQL target with explicit
-sandbox guards and pinned 2.0.248 identity. It checks transactional activation,
+sandbox guards and pinned 2.0.249 identity. It checks transactional activation,
 scope projections, reports, receipt backups, immutable originals, replay, reversal,
 fresh stage grants and late callback holds. `http-fixture.php` and `browser.cjs`
 exercise real authenticated AJAX plus desktop/mobile history rendering, distinct
@@ -125,7 +125,7 @@ Remote CI is a separate required gate, not implied by local results.
 The owner subsequently authorized commit, PR and Git merge, with production
 execution still excluded. The candidate targets main at
 `59e5ecd64de8855403d21c3bd5bc64d4e2a8bfdc` and retains the installed 247 ancestor
-from PR 34. The exact 248 profile pins all 128 deployable members and the
+from PR 34. The exact 249 profile pins all 128 deployable members and the
 validation inputs. Historical profiles remain unchanged; their unit tests read
 the corresponding historical Git blobs.
 

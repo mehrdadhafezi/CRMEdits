@@ -83,7 +83,7 @@ try:
  docker('inspect','inspect',web,db)
  containers=json.loads((root/'inspect.private.log').read_bytes());assert all(not c['HostConfig']['PortBindings']for c in containers)
  assert any(m['Destination']=='/var/www/html/wp-content/plugins/sales-network-v4'and not m['RW']for m in containers[0]['Mounts'])
- (out/'isolation.json').write_text(json.dumps({'synthetic':True,'network_internal':True,'published_ports':False,'readonly_source':True,'wordpress':'7.1.4','mysql':'8.0.46','version':'2.0.248','installed_from_candidate_zip':plugin!=repo},indent=2)+'\n')
+ (out/'isolation.json').write_text(json.dumps({'synthetic':True,'network_internal':True,'published_ports':False,'readonly_source':True,'wordpress':'7.1.4','mysql':'8.0.46','version':'2.0.249','installed_from_candidate_zip':plugin!=repo},indent=2)+'\n')
  native=json.loads((out/'merge-native.json').read_text())
  revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo).decode().strip()
  (out/'revision.json').write_text(json.dumps({'merge':revision,'runtime_sha256':native['runtime_sha256']})+'\n')

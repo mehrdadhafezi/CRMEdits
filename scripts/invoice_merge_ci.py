@@ -9,7 +9,7 @@ import stage_case_ci as prior
 
 PROFILE = json.loads(Path(__file__).with_name('invoice_merge_profile.json').read_text())
 BASE = PROFILE['base']
-VERSION = '2.0.248'
+VERSION = '2.0.249'
 RUNTIME = {row['path']: row['sha256'] for row in PROFILE['runtime']}
 
 

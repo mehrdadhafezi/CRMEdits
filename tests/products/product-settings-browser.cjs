@@ -17,7 +17,7 @@ module.exports=async function({base,fixture,output,channel}){
   const admin=await context(fixture.admin);const ap=await page(admin.c);await ap.goto(base+'/wp-admin/admin.php?page=sn-settings',{waitUntil:'domcontentloaded'});
   // Compare equivalent, initialized admin requests: legacy admin_init installs
   // missing baseline roles/caps even without a settings save.
-  let before=await state(admin.c);ok(before.version==='2.0.248'&&before.max_input_vars===1000,'actual PHP CGI enforces max_input_vars=1000');
+  let before=await state(admin.c);ok(before.version==='2.0.249'&&before.max_input_vars===1000,'actual PHP CGI enforces max_input_vars=1000');
   const fields=[];for(let i=0;i<1100;i++)fields.push(['sn_padding_'+i,'synthetic']);fields.push(['action','sn_save_settings'],['nonce',admin.n.sn_admin]);
   let truncated;
   try{truncated=await ap.evaluate(async body=>(await fetch('/wp-admin/admin-ajax.php',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/x-www-form-urlencoded'},signal:AbortSignal.timeout(15000),body})).status,new URLSearchParams(fields).toString());}
@@ -78,7 +78,12 @@ module.exports=async function({base,fixture,output,channel}){
   await Promise.all([ap.waitForNavigation({waitUntil:'domcontentloaded'}),ap.locator('#publish').click()]);
   after=await state(admin.c);ok(after.policy.enabled&&after.policy.previous&&after.provider_calls===callBefore,'real Woo product save re-enables without automatically sending old SMS');
   ok(!(await ap.locator('body').innerText()).includes('تنظیم پیامک ذخیره نشد'),'successful Woo save has no policy revision conflict');
-  await ap.locator('.sn-product-sms-preview').click();await ap.waitForFunction(()=>!document.querySelector('.sn-product-sms-send').hidden);
+  await ap.waitForLoadState('load');
+  const previewResponse=ap.waitForResponse(q=>q.url().includes('admin-ajax.php')&&new URLSearchParams(q.request().postData()||'').get('action')==='sn_product_invoice_sms_preview');
+  await ap.locator('.sn-product-sms-preview').click();
+  const preview=await(await previewResponse).json();
+  ok(preview.success&&Number(preview.data.count)===1,'native historical preview contains exactly one known-unsent fixture');
+  await ap.waitForFunction(()=>!document.querySelector('.sn-product-sms-send').hidden);
   ok((await state(admin.c)).provider_calls===callBefore,'historical preview has no provider side effect');
   ap.once('dialog',d=>d.accept());await ap.locator('.sn-product-sms-send').click();await ap.waitForFunction(()=>document.querySelector('.sn-product-sms-notice')?.textContent.includes('پذیرفته‌شده:')&&document.querySelector('.sn-product-sms-stop').hidden);
   ok((await state(admin.c)).provider_calls===callBefore+1,'separate confirmation sends the single definitely-unsent browser fixture');
@@ -87,6 +92,6 @@ module.exports=async function({base,fixture,output,channel}){
   fs.writeFileSync(path.join(output,'product241-browser-errors.json'),JSON.stringify({errors},null,2));
   if(errors.length)console.log('BROWSER_ERROR_META '+JSON.stringify(errors));
   ok(errors.length===0,'no uncaught browser JavaScript errors');
-  const result={passed:true,version:'2.0.248',assertions:checks,actual_wordpress_cookie:true,actual_admin_http:true,actual_woocommerce_product_save:true,legacy_400_reproduced:true,json_large_form_passed:true,desktop_mobile:true,synthetic:true,production_touched:false,real_sms_sent:false};fs.writeFileSync(path.join(output,'product241-browser.json'),JSON.stringify(result,null,2));console.log('TOTAL '+checks);
+  const result={passed:true,version:'2.0.249',assertions:checks,actual_wordpress_cookie:true,actual_admin_http:true,actual_woocommerce_product_save:true,legacy_400_reproduced:true,json_large_form_passed:true,desktop_mobile:true,synthetic:true,production_touched:false,real_sms_sent:false};fs.writeFileSync(path.join(output,'product241-browser.json'),JSON.stringify(result,null,2));console.log('TOTAL '+checks);
  }finally{await browser.close();}
 };
