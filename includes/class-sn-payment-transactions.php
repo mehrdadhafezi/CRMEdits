@@ -6,10 +6,21 @@ require_once __DIR__.'/class-sn-payment-gateway-guard.php';
 class SN_Payment_Transactions
 {
     /** Read-only stage cards for an already scoped, paginated invoice list. */
-    public static function stage_history(array $invoices): array
+    public static function stage_history(array $invoices, bool $include_merge=true, ?callable $authorize_original=null): array
     {
         global $wpdb;
-        $result = []; $codes = [];
+        $result = []; $codes = []; $families=[];
+        if($include_merge && class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed()){
+            SN_Invoice_Merge::preload(array_column($invoices,'id'));
+            foreach($invoices as $invoice){
+                $root=(object)$invoice;
+                $authorize=$authorize_original??static fn($r)=>(int)$r->id===(int)$root->id ||
+                    (function_exists('is_user_logged_in') && is_user_logged_in() && (current_user_can('manage_options') ||
+                    (class_exists('SN_Scope_Service') && (new SN_Scope_Service())->can_view_invoice(get_current_user_id(),(int)$r->id))));
+                $originals=SN_Invoice_Merge::scoped_originals($root,$authorize);
+                if(count($originals)>1){$families[(int)$root->id]=array_map(static fn($r)=>(int)$r->id,$originals);foreach($originals as $r)$invoices[]=(array)$r;}
+            }
+        }
         foreach ($invoices as $invoice) {
             $id = (int)($invoice['id'] ?? 0);
             if ($id > 0) { $codes[$id] = (string)($invoice['invoice_code'] ?? ''); $result[$id] = ['available'=>false,'stages'=>[]]; }
@@ -24,8 +35,13 @@ class SN_Payment_Transactions
                 if (!isset($codes[$id]) || $no < 1) { continue; }
                 $result[$id]['stages'][] = ['stage_no'=>$no,'stage_reference'=>'STG-'.(int)$row['id'],
                     'stage_invoice_code'=>$codes[$id].'/'.$no,'amount'=>(float)$row['requested_amount'],
-                    'status'=>(string)$row['status']];
+                    'status'=>(string)$row['status'],'original_invoice_id'=>$id,'original_stage_id'=>(int)$row['id']];
             }
+        }
+        foreach($families as $root=>$members){
+            $all=[];$available=true;
+            foreach($members as $id){$available=$available && $result[$id]['available'];$all=array_merge($all,$result[$id]['stages']);}
+            $result[$root]=['available'=>$available,'stages'=>$all];
         }
         return $result;
     }
@@ -112,8 +128,17 @@ class SN_Payment_Transactions
         return $result;
     }
 
-    public static function rows($invoice): array
+    public static function rows($invoice, bool $include_merge=true, ?callable $authorize_original=null): array
     {
+        if ($include_merge && class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed()) {
+            $authorize_original=$authorize_original??static function($original) use($invoice): bool {
+                if ((int)$original->id===(int)$invoice->id) { return true; }
+                return function_exists('is_user_logged_in') && is_user_logged_in() &&
+                    (current_user_can('manage_options') || (class_exists('SN_Scope_Service') && (new SN_Scope_Service())->can_view_invoice(get_current_user_id(),(int)$original->id)));
+            };
+            $merged=SN_Invoice_Merge::transaction_rows($invoice,$authorize_original);
+            if ($merged!==null) { return $merged; }
+        }
         global $wpdb;
         $invoice = (object)$invoice;
         $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_payments WHERE invoice_id=%d ORDER BY payment_stage_no ASC,id ASC", (int)$invoice->id), ARRAY_A) ?: [];

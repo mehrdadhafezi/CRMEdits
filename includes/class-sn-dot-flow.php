@@ -2408,6 +2408,7 @@ final class SN_Dot_Flow {
 	}
 
 	public function on_invoice_paid( int $invoice_id, $invoice ): void {
+        if (class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($invoice_id)) { return; }
         if ($this->is_staged_conversion_invoice($invoice_id)) { $this->synchronize_staged_conversion($invoice_id); return; }
 		global $wpdb;
 		$t = $this->tables();
@@ -3431,6 +3432,7 @@ final class SN_Dot_Flow {
 	}
 
 	public function on_invoice_payment_stage_approved( int $invoice_id, $invoice, array $context = [] ): void {
+        if (class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($invoice_id)) { return; }
         if ($this->is_staged_conversion_invoice($invoice_id)) { $this->synchronize_staged_conversion($invoice_id); }
 		$this->resolve_operational_archive( 'assessment_unpaid', 'invoice', $invoice_id, 'payment_stage_approved' );
 		foreach ( [ 'subscription_unpaid', 'product_unpaid', 'product_star_unpaid' ] as $type ) { $this->resolve_operational_archive( $type, 'invoice', $invoice_id, 'payment_stage_approved' ); }
@@ -4010,6 +4012,7 @@ final class SN_Dot_Flow {
 	}
 
 	public function on_financial_rejected( int $invoice_id, $invoice, string $reason ): void {
+        if(SN_Invoice_Merge::group($invoice_id,true))return;
         if ($this->is_staged_conversion_invoice($invoice_id)) { $this->synchronize_staged_conversion($invoice_id); return; }
 		global $wpdb;
 		$t = $this->tables();
@@ -6987,6 +6990,7 @@ final class SN_Dot_Flow {
 	}
 
 	private function create_conversion_invoice( object $case, string $payment_type, float $amount, int $actor_id, string $address ) {
+        if(class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::case_is_merged((int)$case->id))return new WP_Error('merged_purchase','خرید ادغام شده است؛ فاکتور منبع تازه صادر نمی‌شود.');
         $plus_conversion=class_exists('SN_Subscription_Plus') && SN_Subscription_Plus::instance()->case_sale($case);
 		if (!$plus_conversion && !SN_Sales_Catalog::instance()->ensure_schema()) { return new WP_Error('sn_catalog_schema','آماده‌سازی اطلاعات تخفیف انجام نشد.'); }
         if ($plus_conversion && !SN_Subscription_Plus::instance()->transactional_tables(['sn_invoices','sn_invoice_items','sn_invoice_payment_stages','sn_dot_cases','sn_dot_invoice_links','sn_dot_payments'])) { return new WP_Error('sn_plus_transactional','ثبت امن اعتبار نقدی اشتراک+ به جداول InnoDB نیاز دارد.'); }
@@ -7011,6 +7015,7 @@ final class SN_Dot_Flow {
 			$wpdb->query( 'ROLLBACK' );
 			return new WP_Error( 'sn_dot_case_state', 'وضعیت پرونده برای ساخت لینک پرداخت معتبر نیست.' );
 		}
+        if(SN_Invoice_Merge::case_is_merged((int)$locked_case->id)){$wpdb->query('ROLLBACK');return new WP_Error('merged_purchase','خرید ادغام شده است؛ درخواست تازه روی منبع مجاز نیست.');}
         if ($this->staged_conversion_link((int)$locked_case->id)) { $wpdb->query('ROLLBACK'); return new WP_Error('sn_dot_stage_changed','فاکتور این خرید قبلاً ساخته شده؛ وضعیت را دوباره بازخوانی کنید.'); }
 		$open_payment = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['payments']} WHERE case_id=%d AND status IN ('pending','pending_finance')", (int) $locked_case->id ) );
 		if ( $open_payment > 0 ) {
@@ -7147,6 +7152,7 @@ final class SN_Dot_Flow {
 	}
 
 	private function send_payment_link_sms( object $case, object $invoice, string $payment_type, float $amount ): bool {
+        if(class_exists('SN_Invoice_Merge') && (SN_Invoice_Merge::group((int)$invoice->id) || SN_Invoice_Merge::case_is_merged((int)$case->id)))return false;
 		$anchor = $this->conversion_invoice_anchor( $invoice );
 		$url = $this->invoice_short_url( $anchor );
 		$remaining = max( 0, (float) $case->selected_option_price - (float) $case->paid_amount - $amount );
@@ -7213,6 +7219,7 @@ final class SN_Dot_Flow {
     }
 
     public function send_conversion_cash_payment_sms(object $case, int $invoice_id, int $stage_no) {
+        if(class_exists('SN_Invoice_Merge') && (SN_Invoice_Merge::group($invoice_id) || SN_Invoice_Merge::case_is_merged((int)$case->id)))return new WP_Error('merged_purchase','ارسال لینک برای گروه ادغام از این مسیر مجاز نیست.');
         global $wpdb;
         $case_id = (int)$case->id;
         $actor = get_current_user_id();
@@ -7312,6 +7319,7 @@ final class SN_Dot_Flow {
 		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ?? '' ) ), 'sn_dot_create_payment_' . $case_id ) ) { $this->finish_action( false, 'درخواست امنیتی نامعتبر است.' ); }
 		$case = $this->get_case( $case_id ); $user_id = get_current_user_id();
 		if ( ! $case || ! $this->can_manage_converter_case( $case, $user_id ) || empty( $case->selected_option_key ) || in_array( (string) $case->status, [ 'customer_declined', 'archived_unpaid_subscription' ], true ) ) { $this->finish_action( false, 'دسترسی به پرونده یا گزینه نهایی معتبر نیست.' ); }
+        if(SN_Invoice_Merge::case_is_merged((int)$case->id)){$this->finish_action(false,'این خرید ادغام شده است؛ درخواست و ارسال لینک قدیمی مجاز نیست.');}
 		if ( (string) $case->status === 'completed' ) { $this->finish_action( false, 'پرداخت این پرونده قبلاً کامل شده است.' ); }
 		global $wpdb; $t = $this->tables();
 		$case = $this->sync_live_case_option_prices( $case );
@@ -7361,6 +7369,7 @@ final class SN_Dot_Flow {
 		$payment = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['payments']} WHERE id=%d LIMIT 1", $payment_id ) );
 		$case = $payment ? $this->get_case( (int) $payment->case_id ) : null;
 		if ( ! $payment || ! $case || ! $this->can_manage_converter_case( $case, get_current_user_id() ) ) { $this->finish_action( false, 'دسترسی به این پرداخت مجاز نیست.' ); }
+        if(SN_Invoice_Merge::case_is_merged((int)$case->id)){$this->finish_action(false,'این خرید ادغام شده است؛ درخواست و ارسال لینک قدیمی مجاز نیست.');}
 		if ( (string) $payment->status === 'paid' ) { $this->finish_action( false, 'این پرداخت قبلاً تأیید شده است.' ); }
 		if ( ! in_array( (string) $payment->status, [ 'pending', 'pending_finance', 'rejected' ], true ) ) { $this->finish_action( false, 'این لینک با لینک جدید جایگزین شده و قابل ارسال نیست.' ); }
 		$newer = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['payments']} WHERE case_id=%d AND id>%d", (int) $payment->case_id, $payment_id ) );

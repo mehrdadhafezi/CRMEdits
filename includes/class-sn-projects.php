@@ -969,6 +969,7 @@ final class SN_Projects {
 	}
 
 	public function on_invoice_stage_approved( int $invoice_id, $invoice, array $stage_context = [] ): void {
+        if (class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($invoice_id)) { return; }
 		if ( ! is_object( $invoice ) ) {
 			global $wpdb; $invoice = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d", $invoice_id ) );
 		}
@@ -989,6 +990,7 @@ final class SN_Projects {
 	}
 
 	public function on_invoice_paid( int $invoice_id, $invoice ): void {
+        if (class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($invoice_id)) { return; }
 		if ( ! is_object( $invoice ) ) {
 			global $wpdb; $invoice = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d", $invoice_id ) );
 		}
@@ -1242,6 +1244,7 @@ final class SN_Projects {
 	}
 
 	public function on_invoice_reversed( int $invoice_id, $invoice = null, string $reason = '' ): void {
+        if (class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($invoice_id)) { return; }
 		global $wpdb; $t = $this->tables();
 		$fresh = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d LIMIT 1", $invoice_id ) );
 		$status = sanitize_key( (string) ( $fresh->status ?? '' ) );

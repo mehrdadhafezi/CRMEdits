@@ -1031,6 +1031,7 @@ final class SN_Operations_Flow {
 
 
 	public function on_invoice_payment_stage_approved( int $invoice_id, $invoice = null, array $context = [] ): void {
+        if(SN_Invoice_Merge::group($invoice_id,true))return;
 		if ( ! $this->is_upgrade_invoice( $invoice_id ) || ! empty( $context['completed'] ) ) { return; }
 		global $wpdb;
 		$table = $this->table();
@@ -1054,6 +1055,7 @@ final class SN_Operations_Flow {
 	}
 
 	public function on_invoice_paid( int $invoice_id, $invoice = null ): void {
+        if(SN_Invoice_Merge::group($invoice_id,true))return;
 		if ( ! $this->is_upgrade_invoice( $invoice_id ) ) { return; }
 		global $wpdb; $table = $this->table(); $actions = $wpdb->prefix . 'sn_project_actions'; $now = current_time( 'mysql' );
 		$op = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE upgrade_invoice_id=%d LIMIT 1", $invoice_id ) );
@@ -1093,6 +1095,7 @@ final class SN_Operations_Flow {
 	}
 
 	public function on_invoice_reversed( int $invoice_id, $invoice = null, string $reason = '' ): void {
+        if(SN_Invoice_Merge::group($invoice_id,true))return;
 		if ( ! $this->is_upgrade_invoice( $invoice_id ) ) { return; }
 		global $wpdb; $table = $this->table(); $actions = $wpdb->prefix . 'sn_project_actions'; $now = current_time( 'mysql' );
 		$wpdb->query( 'START TRANSACTION' );

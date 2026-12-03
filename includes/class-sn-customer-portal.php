@@ -564,13 +564,14 @@ final class SN_Customer_Portal {
 	private function customer_invoices( WP_User $user ): array {
 		global $wpdb; $table = $wpdb->prefix . 'sn_invoices';
 		if ( ! $this->table_exists( $table ) ) { return []; }
+        $table=SN_Invoice_Merge::invoice_source($wpdb);
 		$phones = [];
 		foreach ( $this->user_phones( $user ) as $phone ) { $phones = array_merge( $phones, $this->phone_variants( $phone ) ); }
 		$phones = array_values( array_unique( $phones ) );
 		$where = 'customer_wp_id=%d'; $args = [ (int) $user->ID ];
 		if ( $phones ) { $where .= ' OR (COALESCE(customer_wp_id,0)=0 AND customer_phone IN (' . implode( ',', array_fill( 0, count( $phones ), '%s' ) ) . '))'; $args = array_merge( $args, $phones ); }
 		$rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT id,invoice_code,wc_order_id,status,invoice_status,payment_status,payment_workflow_status,pay_method,payment_source,province,city,COALESCE(final_total,payment_total_amount,product_price,0) amount,created_at,paid_at,approved_at,payment_completed_at FROM {$table} WHERE ({$where}) ORDER BY id DESC LIMIT 100",
+			"SELECT id,invoice_code,wc_order_id,status,invoice_status,payment_status,payment_workflow_status,pay_method,payment_source,province,city,COALESCE(final_total,payment_total_amount,product_price,0) amount,created_at,paid_at,approved_at,payment_completed_at FROM {$table} i WHERE ({$where}) ORDER BY id DESC LIMIT 100",
 			...$args
 		), ARRAY_A ) ?: [];
 		$invoice_ids = array_values( array_filter( array_map( static fn( $row ) => absint( $row['id'] ?? 0 ), $rows ) ) );

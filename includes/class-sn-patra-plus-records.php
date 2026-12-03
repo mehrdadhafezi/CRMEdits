@@ -22,6 +22,7 @@ final class SN_Patra_Plus_Records
 				return ['items' => [], 'has_more' => false, 'next_after_id' => null];
 			}
 			$where .= ' AND i.id=%d';
+			if($type!=='order' && ($merge=SN_Invoice_Merge::group($invoice_id)) && $merge['state']==='active')$invoice_id=(int)$merge['canonical_invoice_id'];
 			$args[] = $invoice_id;
 			if ($this->table_exists($links)) {
 				$match = $this->rows("SELECT case_id FROM {$links} WHERE invoice_id=%d AND flow_kind='conversion_payment' LIMIT 1", [$invoice_id]);
@@ -35,6 +36,7 @@ final class SN_Patra_Plus_Records
 			}
 		}
 
+		if($type!=='order')$invoices=SN_Invoice_Merge::invoice_source($wpdb);
 		$rows = $this->rows("SELECT i.* FROM {$invoices} i WHERE {$where} ORDER BY i.id ASC LIMIT %d", array_merge($args, [$limit + 1]));
 		$has_more = count($rows) > $limit;
 		if ($has_more) {
@@ -80,6 +82,7 @@ final class SN_Patra_Plus_Records
 			$dot = $dot_refs[$id] ?? [];
 			$context = $dot_data[$id] ?? [];
 			$base = $this->invoice_record($invoice, $items[$id] ?? [], $staff[$id] ?? [], $dot, $context);
+            $base['merge']=SN_Invoice_Merge::group_annotation($id);
 			$entities = $type !== 'order' ? [$base] : [];
 			foreach ($woo_orders[$id] ?? [] as $woo_id) {
 				$entities[] = $this->woo_record($base, $woo_id);
@@ -92,11 +95,20 @@ final class SN_Patra_Plus_Records
 				$entities[] = $this->shipping_record($base, $order, 'operations_shipping', []);
 			}
 			$invoice_stages = $this->payment_stages($invoice, $stages[$id] ?? [], $payments[$id] ?? [], $dot, $context);
+            if($type!=='order' && $base['merge'] && !$base['merge']['is_source']){
+                $invoice_stages=[];
+                foreach(SN_Invoice_Merge::scoped_originals((object)$invoice,static fn($r)=>true) as $original){
+                    $oid=(int)$original->id;
+                    $original_stages=$this->related_rows('sn_invoice_payment_stages',[$oid]);
+                    $original_payments=$this->related_rows('sn_payments',[$oid]);
+                    foreach($this->payment_stages((array)$original,$original_stages,$original_payments,[],[]) as $st){$st['original_invoice_id']=$oid;$st['original_invoice_code']=(string)$original->invoice_code;$invoice_stages[]=$st;}
+                }
+            }
 			foreach ($entities as $entity) {
 				$entity_id = $entity['record_type'] === 'invoice' ? 'invoice' : $entity['order_type'] . ':' . $entity['order_id'];
 				foreach ($invoice_stages as $stage) {
 					$page['items'][] = $entity + [
-						'record_id' => $entity_id . ':' . $id . ':' . $stage['source_stage_no'],
+						'record_id' => $entity_id . ':' . $id . ':' . (isset($stage['original_invoice_id'])?$stage['original_invoice_id'].':':'') . $stage['source_stage_no'],
 						'payment_stage' => $stage,
 					];
 				}

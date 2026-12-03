@@ -1038,6 +1038,7 @@ final class SN_Campaign_Tracking {
 	}
 
 	public function on_invoice_paid( int $invoice_id, $invoice ): void {
+        if(SN_Invoice_Merge::group($invoice_id,true))return;
 		global $wpdb;
 		$invoice = is_object( $invoice ) ? $invoice : null;
 		if ( ! $invoice || (int) ( $invoice->id ?? 0 ) !== $invoice_id ) {

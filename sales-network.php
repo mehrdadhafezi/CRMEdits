@@ -3,7 +3,7 @@
  * Plugin Name: Sales Network (شبکه فروش)
  * Plugin URI:  https://example.com
  * Description: مدیریت فروشندگان، تخصیص شماره و صدور فاکتور با پرداخت آنلاین یا کارت به کارت
- * Version: 2.0.247
+ * Version: 2.0.248
  * Author:      M.Hafezi & A.Nazari
  * Text Domain: sn
  * Domain Path: /languages
@@ -15,8 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SN_VERSION', '2.0.247' );
-define( 'SN_BUILD', '2026-11-28-invoice-stage-case' );
+define( 'SN_VERSION', '2.0.248' );
+define( 'SN_BUILD', '2026-12-03-canonical-invoice-merge' );
 // UI/API revisions do not rerun unchanged legacy schema/page repairs.
 define( 'SN_LEGACY_RUNTIME_VERSION', '2.0.188-receipt-corrections-dev' );
 define( 'SN_PERF_INDEX_VERSION', '2026-07-21-invoice-hierarchy-export-v1' );
@@ -70,6 +70,8 @@ require_once SN_PLUGIN_DIR . 'includes/class-sn-helpers.php';
 require_once SN_PLUGIN_DIR . 'includes/class-sn-invoice-sms-policy.php';
 SN_Invoice_SMS_Policy::register_hooks();
 require_once SN_PLUGIN_DIR . 'includes/class-sn-payment-transactions.php';
+require_once SN_PLUGIN_DIR . 'includes/class-sn-invoice-merge.php';
+if (defined('WP_CLI') && WP_CLI) { require_once SN_PLUGIN_DIR . 'includes/class-sn-invoice-merge-cli.php'; }
 require_once SN_PLUGIN_DIR . 'includes/class-sn-payment-batch.php';
 require_once SN_PLUGIN_DIR . 'includes/class-sn-receipt-review.php';
 require_once SN_PLUGIN_DIR . 'includes/class-sn-support-console.php';

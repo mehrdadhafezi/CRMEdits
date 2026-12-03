@@ -110,6 +110,7 @@ final class SN_Payment_Batch
             if (false === $wpdb->query('START TRANSACTION')) { throw new RuntimeException('آغاز ثبت واریزی‌ها انجام نشد.'); }
             $invoice = $wpdb->get_row($wpdb->prepare("SELECT id,current_payment_stage FROM {$wpdb->prefix}sn_invoices WHERE id=%d FOR UPDATE", $invoice_id));
             if (!$invoice) { throw new RuntimeException('فاکتور یافت نشد.'); }
+            if (class_exists('SN_Invoice_Merge') && ($error=SN_Invoice_Merge::mutation_error($invoice_id,(int)$invoice->current_payment_stage))!=='') { throw new RuntimeException($error); }
             if (max(1,(int)$invoice->current_payment_stage) !== $stage_no) { throw new RuntimeException('مرحله پرداخت تغییر کرده است؛ اطلاعات را تازه‌سازی کنید.'); }
             $results = []; $keep = [];
             foreach ($prepared as $index => $fields) {
