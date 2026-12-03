@@ -12,6 +12,12 @@ with zipfile.ZipFile(archives[0]) as z:
   target=installation/n;assert target.resolve().is_relative_to(installation.resolve())
   target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(z.read(n))
 plugin=installation/'sales-network-v4'
+# Runtime source is public code; Apache must be able to read a private host install.
+# Credentials, sessions and logs remain under the separate mode-700 evidence root.
+def readable_source(path):
+ path.chmod(0o755)
+ for member in path.rglob('*'):member.chmod(0o755 if member.is_dir() else 0o644)
+readable_source(plugin)
 tag='sn-case-'+secrets.token_hex(4);root=parent/tag;root.mkdir();(root/'mu').mkdir();out.mkdir(exist_ok=True)
 label='com.crmedits.invoice-merge';net=tag+'-net';web=tag+'-web';db=tag+'-db';volume=tag+'-wp'
 wpimage='wordpress@sha256:848b03bb7b4b160e3a670454e8e928e309c9aaeb1c2584e917f42ab5197662e2'
@@ -36,6 +42,7 @@ try:
  extra="define('WP_ENVIRONMENT_TYPE','local');define('SN_MERGE_TEST_SANDBOX',true);define('SN_INVOICE_MERGE_OPERATOR_ENABLED',true);define('DISABLE_WP_CRON',true);define('AUTOMATIC_UPDATER_DISABLED',true);define('WP_HTTP_BLOCK_EXTERNAL',true);define('DISALLOW_FILE_MODS',true);"
  (root/'wp.env').write_text('WORDPRESS_DB_HOST=case-db:3306\nWORDPRESS_DB_NAME='+database+'\nWORDPRESS_DB_USER=synthetic_case\nWORDPRESS_DB_PASSWORD='+password+'\nWORDPRESS_CONFIG_EXTRA='+extra+'\n')
  (root/'mu/sandbox.php').write_text("<?php\nif(!defined('SN_MERGE_TEST_SANDBOX')||!SN_MERGE_TEST_SANDBOX||WP_ENVIRONMENT_TYPE!=='local'||!preg_match('/^sn_case_[a-f0-9]+_test$/D',DB_NAME))throw new RuntimeException('Wrong synthetic target');\nadd_filter('pre_http_request',static fn()=>new WP_Error('blocked','Synthetic external network blocked'),1);add_filter('pre_wp_mail',static fn()=>false);\n")
+ readable_source(root/'mu')
  docker('internal-network','network','create','--internal','--label',label+'='+tag,net)
  docker('fresh-volume','volume','create','--label',label+'='+tag,volume)
  docker('database','run','-d','--name',db,'--label',label+'='+tag,'--network',net,'--network-alias','case-db','--env-file',str(root/'db.env'),'--tmpfs','/var/lib/mysql:rw,size=768m',dbimage)
@@ -49,12 +56,13 @@ try:
  wp('install','core','install','--url=http://case-web','--title=Synthetic stage cases','--admin_user=synthetic_admin','--admin_password='+adminpassword,'--admin_email=synthetic@example.invalid','--skip-email')
  wp('timezone','option','update','timezone_string','Asia/Tehran')
  woo=parent/'woocommerce.10.4.3.zip'
- if not woo.exists():run('dependency-download',['curl.exe','--fail','--location','--silent','--show-error','--retry','3','https://downloads.wordpress.org/plugin/woocommerce.10.4.3.zip','--output',str(woo)])
+ if not woo.exists():run('dependency-download',[shutil.which('curl') or 'curl.exe','--fail','--location','--silent','--show-error','--retry','3','https://downloads.wordpress.org/plugin/woocommerce.10.4.3.zip','--output',str(woo)])
  assert hashlib.sha256(woo.read_bytes()).hexdigest()=='3b1bbe109a0ab653863a6c8b4ccbdf75c519fd5ebf51151c54b8ca37b325f242'
  target=root/'dependencies';target.mkdir()
  with zipfile.ZipFile(woo)as z:
   for n in z.namelist():assert n.startswith('woocommerce/')and(target/n).resolve().is_relative_to(target.resolve())
   z.extractall(target)
+ readable_source(target/'woocommerce')
  docker('woocommerce-copy','cp',str(target/'woocommerce'),web+':/var/www/html/wp-content/plugins/woocommerce')
  wp('activate','plugin','activate','woocommerce','sales-network-v4')
  wp('warmup','eval','do_action("admin_init");','--skip-plugins=woocommerce','--user=synthetic_admin')

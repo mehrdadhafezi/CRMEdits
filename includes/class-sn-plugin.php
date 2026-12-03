@@ -34402,7 +34402,7 @@ class SN_Plugin
 					return '1=1';
 				};
 
-				$run_query = function(array $scope_where, array $scope_args, int $take) use ($wpdb, $table, $cols, $q, $invoice_tab, $status_condition, $date_from_g, $date_to_g, $has_dot_cases, $dot_links_table, $dot_cases_table): array {
+				$run_query = function(array $scope_where, array $scope_args, int $take) use ($wpdb, $table, $merge_invoice_source, $cols, $q, $invoice_tab, $status_condition, $date_from_g, $date_to_g, $has_dot_cases, $dot_links_table, $dot_cases_table): array {
 					$take = max(1, min(51, $take));
 					$where = $scope_where;
 					$args = $scope_args;

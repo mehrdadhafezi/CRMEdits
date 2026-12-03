@@ -388,7 +388,7 @@
     },
     {
       "path": "includes/class-sn-plugin.php",
-      "sha256": "f6e4305f76e7d92c489abcc3f5c831aef187b8105dda8622e0ede3de7f21a786"
+      "sha256": "fd32e5a3897e2774695332901f36f117d41f35d6030691ff516418ecb82bede5"
     },
     {
       "path": "includes/class-sn-plus-api-contract.php",
@@ -504,7 +504,7 @@
     },
     {
       "path": "sales-network.php",
-      "sha256": "113f5ae3b193812aee8f71b1ac936b65760e40a087e5b7622516650fad61dbbd"
+      "sha256": "2ff86e243df61f8fc478b5c511043d3a1a40896799f3dc77970b8565ee1d8bea"
     },
     {
       "path": "templates/admin-patra-console.php",
@@ -622,7 +622,7 @@
     "scripts/stage_case_profile.json": "464d2702329be4f09d219b2ee2b1fcddccf4b97dd6655c8768eecc320a118ad2",
     "scripts/stage_visibility_ci.py": "31814505c344ad6bdbbe36ad94cbea490ec60337f24f0f94269aa5ec999c48ff",
     "scripts/test-hr-integration.sh": "7250ce4a00cd0d420da45b51262a28c61bf276d7b9612a58cbe038b85e192fbb",
-    "scripts/test-invoice-merge.py": "e2a65842d6ada5b4e906dcbab9affa2df50fee9158770ea014cdc299b845c01d",
+    "scripts/test-invoice-merge.py": "05b8d3a125681982e828a257a5756ff81b0134786c1ad81dec4b3947f5c6031e",
     "scripts/test-invoice-reporting.sh": "634d4e893a444e6b1aa94ed15e55cbfa3f8157b076a5f5c6b088fc211a6e73be",
     "scripts/test-payment-tracking.sh": "8b6402d86b131c9aa0a8309d69c4c186f4b4dc303113f290ef498f739c8c7802",
     "scripts/test-prepayment-edit.sh": "607508eedf62bf80dacf3e8365486b13b01eae976750460991d65c6e4ff050ad",

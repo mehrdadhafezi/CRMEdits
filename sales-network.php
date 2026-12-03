@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'SN_VERSION', '2.0.248' );
-define( 'SN_BUILD', '2026-12-03-canonical-invoice-merge' );
+define( 'SN_BUILD', '2026-12-04-canonical-invoice-merge' );
 // UI/API revisions do not rerun unchanged legacy schema/page repairs.
 define( 'SN_LEGACY_RUNTIME_VERSION', '2.0.188-receipt-corrections-dev' );
 define( 'SN_PERF_INDEX_VERSION', '2026-07-21-invoice-hierarchy-export-v1' );
