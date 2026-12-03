@@ -208,7 +208,7 @@
     },
     {
       "path": "assets/js/receipt-review.js",
-      "sha256": "30298f45876b719c52fb02cd90847df31e18b7918aafbeb5c62b7b13a66eb5ce"
+      "sha256": "b553b898c14bf0c4f509d57318d4756dda75e8da66314cc1379d7bae7d9016df"
     },
     {
       "path": "assets/js/sales-catalog-admin.js",
@@ -634,7 +634,7 @@
     "tests/hr/ci-code-state.php": "b91c0465ca7307e7fb7501805e01a0b63dac32f06518cd54db8fe2500c032c6e",
     "tests/hr/ci-mis-bootstrap.php": "873354aa7f0d669a801c609416a9badb7f2c5c5d6a842c2e44f190c90151c71c",
     "tests/hr/native-support.php": "f6fa0134b195d262241235bb33b93f1eea9bf3ab6dcc45574f450ec7d780056e",
-    "tests/invoice-merge/browser.cjs": "158462d11011f4513b6bbe406234888097eb2da97e2f2cac57d03d2ce42e1e99",
+    "tests/invoice-merge/browser.cjs": "b201bef9a9d428103dd2b3d0655161adff747bb021cce987bc9e9616c6c5606f",
     "tests/invoice-merge/fixtures.php": "2e90074db6467692e144245186702a3b5a2894f4aa2e588c3f9a115ce98d34cf",
     "tests/invoice-merge/http-fixture.php": "eb094709239d23baccb18dd3b520236d399e0b297bb483dd3d479d35dd9b97f7",
     "tests/invoice-merge/native.php": "0468048a1d8082b96a4640be759f432eb37f4faa25dcefc6beb9f991acbc2f6c",

@@ -58,7 +58,7 @@ module.exports=async function({playwright,jquery,evidence,fixture}){
    await page.locator('#review select').selectOption('stage-approval:409');
    ok((await page.locator('.sn-review-selected h4').innerText()).includes('SYN-SECOND'),'distinct virtual approvals remain individually selectable '+width);
    ok((await page.locator('#transactions').innerText()).includes('stage-approval:406')&&!(await page.locator('#transactions').innerText()).includes('PAY-0'),'virtual approval never masquerades as bank transaction zero '+width);
-   await page.locator('#review select').selectOption('payment:508');
+   await page.locator('#review select').selectOption('508');
    ok(!await page.evaluate(()=>Boolean(window.__xss))&&await page.locator('#review img').count()===0,'original invoice labels are escaped and unsafe receipt URLs rejected '+width);
    ok(await page.locator('#review .sn-review-decisions button').count()===0,'retired financial history exposes no approval actions '+width);
    ok(errors.length===0,'history renderer has no browser errors '+width);
