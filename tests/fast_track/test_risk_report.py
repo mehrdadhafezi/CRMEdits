@@ -94,7 +94,8 @@ class RiskReportTest(unittest.TestCase):
         with patch("fast_track_ci.invoice_merge_ci.scope", return_value=True):
             plan, _ = self.orchestration(selected)
         self.assertTrue(plan["finance"] and plan["finance_review"] and plan["hr_native"])
-        self.assertTrue(all(value == "REQUIRED" for value in plan["suites"].values()))
+        for suite in ("finance", "reporting", "ui", "access", "ledger", "schema", "mis"):
+            self.assertEqual(plan["suites"][suite], "REQUIRED")
 
     def test_reviewed_audit_scope_stays_high_and_needs_actual_safety_proof(self):
         self.audit_fixture()

@@ -627,7 +627,7 @@
     "scripts/test-payment-tracking.sh": "8b6402d86b131c9aa0a8309d69c4c186f4b4dc303113f290ef498f739c8c7802",
     "scripts/test-prepayment-edit.sh": "607508eedf62bf80dacf3e8365486b13b01eae976750460991d65c6e4ff050ad",
     "tests/fast_track/test_invoice_merge_ci.py": "68a38b18d70626622ae48df95def2a644389b52a1ca55571d89fe45d28309444",
-    "tests/fast_track/test_risk_report.py": "254cd74343d1f883ba21a6346a333554c2533ae2c73884d6952ce0abaa921c8c",
+    "tests/fast_track/test_risk_report.py": "01b04134754119a77c9ab41160579ba5b0f88c8181392805801703d0a37f525c",
     "tests/fast_track/test_stage_case_ci.py": "dc88f23242e368e721cfd14e50ab480475d28209797a5caa0c0a952a8055de06",
     "tests/fast_track/test_stage_visibility_ci.py": "625df7b502e2c442afadecb3d2e41afdea3dbc26be7eeac02c573adaf21283f1",
     "tests/hr/browser.cjs": "a1a2db66e8d02cf64c454b6055c5c2f9ce082ceb8e2c0cc64b85cb74acbe08a5",
