@@ -505,6 +505,7 @@ final class SN_Subscription_Plus {
         return $expected>0 && abs($total-$expected)<0.005 && (float)($invoice->paid_total_amount??0)+0.005>=$expected;
     }
     public function on_paid(int $id,$invoice): void {
+        if (class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($id)) { return; }
         $sale=$this->invoice_sale($id); if (!$sale) { return; }
         if (!empty($sale->cash_conversion_case_id)) {
             SN_Conversion_Cash_Credit::instance()->settle((int)$sale->id);
@@ -513,6 +514,7 @@ final class SN_Subscription_Plus {
         $this->reconcile((int)$sale->source_invoice_id,0);
     }
     public function reconcile(int $source,int $attempt=0): void {
+        if (class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($source)) { return; }
         $sale=$this->sale($source); if (!$sale) { return; }
         global $wpdb;
         $inv=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d",$source));
@@ -583,6 +585,7 @@ final class SN_Subscription_Plus {
         return true;
     }
     public function on_reversed(int $id,$invoice=null,string $reason=''): void {
+        if (class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($id)) { return; }
         $sale=$this->invoice_sale($id); if (!$sale) { return; }
         global $wpdb;
         if (!$this->transactional_tables(['sn_project_memberships']) || false===$wpdb->query('START TRANSACTION')) { error_log('SN Plus: suspension transaction unavailable for invoice #'.$id); return; }

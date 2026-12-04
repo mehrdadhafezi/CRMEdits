@@ -193,6 +193,7 @@ final class SN_Plus_Invoice_Editor {
             if(!$locked)$this->fail('درخواست پرداخت در حال پردازش است؛ ویرایش فعلاً قفل است.',409);
             if($mode==='save'){if(false===$wpdb->query('START TRANSACTION'))$this->fail('آغاز ذخیره امن انجام نشد.',500);$transaction=true;}
             $s=$this->load($id,$transaction);$old=$this->current($s);
+            if(class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($id))$this->fail('ویرایش فاکتورِ گروه ادغام از این مسیر مجاز نیست.',409);
             if($mode==='read')return ['success'=>true,'data'=>['editor_kind'=>'subscription_plus','invoice_id'=>$id,'invoice_code'=>(string)$s['invoice']->invoice_code,
                 'revision'=>$s['revision'],'current'=>$old,'products'=>$this->catalog($s,$actor),'permissions'=>$s['permissions']]];
             if(!is_string($input['revision']??null) || !hash_equals($s['revision'],$input['revision']))$this->fail('فاکتور در پنجره دیگری تغییر کرده است؛ ابتدا بازخوانی کنید.',409);

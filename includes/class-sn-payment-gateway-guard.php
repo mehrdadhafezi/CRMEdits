@@ -33,6 +33,7 @@ final class SN_Payment_Gateway_Guard {
         global $wpdb;$lock=SN_Invoice::stage_lock_name($invoice_id,$stage_no);
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,3)',$lock))!==1)return ['success'=>false,'message'=>'عملیات دیگری برای همین مرحله در حال اجراست؛ پس از پایان آن وضعیت را بازخوانی کنید.'];
         try {
+            if(class_exists('SN_Invoice_Merge') && ($error=SN_Invoice_Merge::mutation_error($invoice_id,$stage_no))!=='')return ['success'=>false,'message'=>$error];
             $stage=(int)$wpdb->get_var($wpdb->prepare("SELECT current_payment_stage FROM {$wpdb->prefix}sn_invoices WHERE id=%d",$invoice_id));
             if($wpdb->last_error!==''||max(1,$stage)!==$stage_no)return ['success'=>false,'message'=>'مرحله پرداخت تغییر کرده یا خواندن آن کامل نشده است؛ وضعیت را بازخوانی کنید.'];
             $state=self::snapshot($invoice_id,$stage_no);if(!$state['blocked']&&empty($state['manual_selected']))return ['success'=>true,'message'=>'درخواست درگاهی حل‌نشده‌ای برای این مرحله وجود ندارد.','gateway_guard'=>$state];
@@ -62,6 +63,7 @@ final class SN_Payment_Gateway_Guard {
         global $wpdb;$lock=SN_Invoice::stage_lock_name($invoice_id,$stage_no);$transaction=false;
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,3)',$lock))!==1)return ['success'=>false,'message'=>'عملیات دیگری برای همین مرحله در حال اجراست؛ وضعیت را بازخوانی کنید.'];
         try {
+            if(class_exists('SN_Invoice_Merge') && ($error=SN_Invoice_Merge::mutation_error($invoice_id,$stage_no))!=='')return ['success'=>false,'message'=>$error];
             foreach(['sn_invoices','sn_payments'] as $table){
                 $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$wpdb->prefix.$table));
                 if(strtolower((string)$engine)!=='innodb')throw new RuntimeException('انتخاب امن روش پرداخت به جداول تراکنشی نیاز دارد؛ مدیر سیستم بررسی کند.');
@@ -84,6 +86,7 @@ final class SN_Payment_Gateway_Guard {
             if(false===$wpdb->query('START TRANSACTION'))throw new RuntimeException('آغاز ثبت انتخاب روش پرداخت انجام نشد.');$transaction=true;
             $invoice=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d FOR UPDATE",$invoice_id));
             if(!$invoice||max(1,(int)$invoice->current_payment_stage)!==$stage_no||!$authorize($invoice))throw new RuntimeException('مرحله یا دسترسی ثبت واریز تغییر کرده است؛ وضعیت را بازخوانی کنید.');
+            if(class_exists('SN_Invoice_Merge') && ($error=SN_Invoice_Merge::mutation_error($invoice_id,$stage_no))!=='')throw new RuntimeException($error);
             $fresh=self::snapshot($invoice_id,$stage_no);
             if(empty($fresh['can_switch_to_manual'])||array_column($fresh['requests'],'payment_id')!==array_map(static fn($r)=>(int)$r['id'],$rows))throw new RuntimeException('درخواست‌های پرداخت تغییر کرده‌اند؛ وضعیت را بازخوانی کنید.');
             foreach($rows as $row){
@@ -121,6 +124,7 @@ final class SN_Payment_Gateway_Guard {
         try {
             $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_payments WHERE invoice_id=%d AND payment_stage_no=%d AND authority=%s ORDER BY id DESC LIMIT 1",$invoice_id,$stage_no,$authority),ARRAY_A);
             if(!$row||$wpdb->last_error!=='')return ['success'=>false,'message'=>'درخواست درگاه قابل تطبیق نیست؛ واحد مالی بررسی کند.'];
+            if (class_exists('SN_Invoice_Merge')) { $retired=SN_Invoice_Merge::retired_callback($row,$ref_id); if($retired!==null)return $retired; }
             $proof=json_decode((string)($row['proof_data']??''),true);
             $manual=$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}sn_payments WHERE invoice_id=%d AND payment_stage_no=%d AND COALESCE(authority,'')='' AND status IN ('pending','approved','paid')",$invoice_id,$stage_no));
             if($manual===null||$wpdb->last_error!=='')return ['success'=>false,'message'=>'وضعیت واریز دستی قابل بررسی نیست؛ واحد مالی بررسی کند.'];

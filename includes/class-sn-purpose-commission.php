@@ -591,6 +591,14 @@ final class SN_Purpose_Commission {
 	}
 
 	private function post_transaction( int $user_id, string $wallet_type, float $amount, string $direction, string $type, string $description, int $invoice_id, ?int $lead_id, array $meta, string $idempotency_key ): int {
+        if(!$invoice_id || !SN_Invoice_Merge::installed())return $this->post_transaction_unlocked($user_id,$wallet_type,$amount,$direction,$type,$description,$invoice_id,$lead_id,$meta,$idempotency_key);
+        global $wpdb;$name=SN_Invoice_Merge::writer_lock_name($invoice_id);
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,5)',$name))!==1)return 0;
+        try{if(SN_Invoice_Merge::group($invoice_id,true))return 0;
+            return $this->post_transaction_unlocked($user_id,$wallet_type,$amount,$direction,$type,$description,$invoice_id,$lead_id,$meta,$idempotency_key);
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$name));}
+    }
+    private function post_transaction_unlocked( int $user_id, string $wallet_type, float $amount, string $direction, string $type, string $description, int $invoice_id, ?int $lead_id, array $meta, string $idempotency_key ): int {
 		global $wpdb;
 		if ( $user_id < 1 || $amount <= 0 ) { return 0; }
 		$wallet_id = $this->wallet_id( $user_id, $wallet_type ); if ( $wallet_id < 1 ) { return 0; }
@@ -622,6 +630,7 @@ final class SN_Purpose_Commission {
 	}
 
 	private function post_commissions_for_stage( int $invoice_id, int $stage_no, float $stage_amount, $invoice = null, string $component_purpose = '', int $payment_id = 0 ): array {
+        if (class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($invoice_id)) { return ['created'=>0,'existing'=>0,'unresolved'=>[],'purpose'=>'','merge_hold'=>true]; }
         if ($component_purpose === '' && class_exists('SN_Subscription_Plus')) {
             $components=SN_Subscription_Plus::instance()->commission_components($invoice_id,$stage_amount);
             if ($components !== null) {
@@ -759,6 +768,7 @@ final class SN_Purpose_Commission {
 	}
 
 	private function reverse_commission_credits( int $invoice_id, string $reason, bool $latest_stage_only = false ): void {
+        if (class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($invoice_id)) { return; }
 		global $wpdb;
 		$tx = $wpdb->prefix . 'sn_wallet_transactions'; if ( ! $this->table_exists( $tx ) ) { return; }
 		$credits = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tx} WHERE invoice_id=%d AND direction='credit' AND status='approved' AND type='purpose_commission' ORDER BY id DESC", $invoice_id ), ARRAY_A ) ?: [];

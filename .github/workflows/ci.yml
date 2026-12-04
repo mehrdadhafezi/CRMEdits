@@ -179,6 +179,11 @@ jobs:
           SN_TEST_BASELINE: '2.0.237-installed'
           SN_TEST_WORDPRESS: '7.1.4'
         run: bash scripts/test-hr-integration.sh
+      - name: Run isolated canonical merge regression
+        run: |
+          if python3 -B scripts/invoice_merge_ci.py authorize --revision "$GITHUB_SHA"; then
+            python3 -B scripts/test-invoice-merge.py
+          fi
       - name: Verify bounded HR evidence
         run: python3 -B scripts/fast_track_ci.py verify-hr-output
       - name: Upload sanitized HR evidence
@@ -188,8 +193,11 @@ jobs:
           name: hr-reissue-native-${{ github.sha }}-${{ github.run_attempt }}
           path: |
             test-results/hr/*.json
+            test-results/hr/invoice-merge/*.json
+            test-results/hr/invoice-merge/*.png
             test-results/hr/browser/summary.json
             test-results/hr/browser/hr-reissue-*.png
+            test-results/hr/browser/stage-case-*.png
             test-results/hr/product-browser/product241-browser.json
             test-results/hr/product-browser/product241-browser-errors.json
             test-results/hr/product-browser/*.png

@@ -188,6 +188,7 @@ final class SN_Product_Flow {
 	}
 
 	public function on_invoice_paid( int $invoice_id, $invoice ): void {
+        if(SN_Invoice_Merge::group($invoice_id,true))return;
 		if ( ! is_object( $invoice ) ) { global $wpdb; $invoice = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d", $invoice_id ) ); }
 		if ( ! $invoice ) { return; }
 		$items = $this->invoice_items( $invoice_id );

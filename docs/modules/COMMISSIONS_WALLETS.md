@@ -98,3 +98,12 @@ Syntax و Secret Scan در CI فعال‌اند. [ماتریس تست](../TESTIN
 ## 11. Compatibility & Change History
 
 R1 در 2026-11-12 فقط کد موجود نسخه 2.0.235 را مستند کرده است؛ کد PHP/JS/CSS تغییر نکرده است. Header: WordPress >=6.0 و PHP >=8.0؛ سازگاری runtime تمام نسخه‌ها در این جلسه UNVERIFIED. تاریخچه Releaseهای قدیمی شواهد تاریخی است و به معنی PASS این نسخه نیست. Merge و Deployment این مأموریت انجام نمی‌شود.
+
+
+## Local 2.0.248 canonical merge
+
+See [the explicit identity-overlay contract](../INVOICE_MERGE.md) for shared
+financial projections, immutable original records, unchanged per-original access,
+retired payment holds, additive export metadata and protected business hooks.
+The operator CLI is disabled for writes by default; installation does not merge
+data. The existing operational source references remain authoritative.

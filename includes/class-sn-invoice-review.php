@@ -216,9 +216,9 @@ final class SN_Invoice_Review
 
     private static function rows(array $f, int $offset, int $limit): array
     {
-        global $wpdb;
+        global $wpdb; $merge_invoice_source=SN_Invoice_Merge::invoice_source($wpdb);
         [$where, $args] = self::where($f);
-        $sql = 'SELECT i.*, ' . self::TOTAL . " review_total, u.display_name seller_name FROM {$wpdb->prefix}sn_invoices i LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id WHERE {$where} ORDER BY " . self::order($f) . ' LIMIT %d OFFSET %d';
+        $sql = 'SELECT i.*, ' . self::TOTAL . " review_total, u.display_name seller_name FROM {$merge_invoice_source} i LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id WHERE {$where} ORDER BY " . self::order($f) . ' LIMIT %d OFFSET %d';
         array_push($args, $limit, $offset);
         return $wpdb->get_results(self::query($sql, $args), ARRAY_A) ?: [];
     }
@@ -288,11 +288,11 @@ final class SN_Invoice_Review
 
     private static function listing(array $f): void
     {
-        global $wpdb;
-        $sellers = $wpdb->get_results("SELECT DISTINCT i.seller_id,u.display_name FROM {$wpdb->prefix}sn_invoices i LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id ORDER BY u.display_name,i.seller_id", ARRAY_A) ?: [];
+        global $wpdb; $merge_invoice_source=SN_Invoice_Merge::invoice_source($wpdb);
+        $sellers = $wpdb->get_results("SELECT DISTINCT i.seller_id,u.display_name FROM {$merge_invoice_source} i LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id ORDER BY u.display_name,i.seller_id", ARRAY_A) ?: [];
         $options = [0=>'همه فروشندگان'];
         foreach ($sellers as $seller) { if ((int)$seller['seller_id'] > 0) { $options[(int)$seller['seller_id']] = ($seller['display_name'] ?: 'کاربر حذف‌شده') . ' (#' . $seller['seller_id'] . ')'; } }
-        $products = $wpdb->get_results("SELECT product_id,MAX(product_name) name FROM {$wpdb->prefix}sn_invoice_items GROUP BY product_id UNION SELECT DISTINCT i.product_id,COALESCE(p.post_title,CONCAT('محصول #',i.product_id)) name FROM {$wpdb->prefix}sn_invoices i LEFT JOIN {$wpdb->posts} p ON p.ID=i.product_id WHERE NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}sn_invoice_items ii WHERE ii.product_id=i.product_id) ORDER BY name", ARRAY_A) ?: [];
+        $products = $wpdb->get_results("SELECT product_id,MAX(product_name) name FROM {$wpdb->prefix}sn_invoice_items GROUP BY product_id UNION SELECT DISTINCT i.product_id,COALESCE(p.post_title,CONCAT('محصول #',i.product_id)) name FROM {$merge_invoice_source} i LEFT JOIN {$wpdb->posts} p ON p.ID=i.product_id WHERE NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}sn_invoice_items ii WHERE ii.product_id=i.product_id) ORDER BY name", ARRAY_A) ?: [];
         $product_options = [0=>'همه محصولات'];
         foreach ($products as $product) { if ((int)$product['product_id'] > 0) { $product_options[(int)$product['product_id']] = $product['name']; } }
         ?>
@@ -316,7 +316,7 @@ final class SN_Invoice_Review
         <?php
         if ($f['errors']) { echo '<div class="sn-ir-error" role="alert">'.esc_html(implode(' ',array_unique($f['errors']))).'</div>'; return; }
         [$where,$args] = self::where($f);
-        $summary = $wpdb->get_row(self::query('SELECT COUNT(*) count,COALESCE(SUM(' . self::TOTAL . "),0) total,COALESCE(SUM(i.paid_total_amount),0) paid FROM {$wpdb->prefix}sn_invoices i WHERE {$where}",$args), ARRAY_A);
+        $summary = $wpdb->get_row(self::query('SELECT COUNT(*) count,COALESCE(SUM(' . self::TOTAL . "),0) total,COALESCE(SUM(i.paid_total_amount),0) paid FROM {$merge_invoice_source} i WHERE {$where}",$args), ARRAY_A);
         if ($wpdb->last_error || !$summary) { echo '<p class="sn-ir-error">خواندن فاکتورها انجام نشد؛ دوباره تلاش کنید.</p>'; return; }
         $count = (int)$summary['count']; $pages = max(1,(int)ceil($count/$f['size'])); $f['page'] = min($pages,$f['page']);
         $rows = self::rows($f,($f['page']-1)*$f['size'],$f['size']);
@@ -363,6 +363,11 @@ final class SN_Invoice_Review
         $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d",$id),ARRAY_A);
         echo '<div class="sn-ir-toolbar"><a class="sn-ir-btn sn-ir-secondary" href="'.esc_url(add_query_arg(self::params($f),self::url())).'">بازگشت به نتایج</a><button type="button" class="sn-ir-btn sn-ir-secondary" data-ir-print>چاپ جزئیات</button></div>';
         if (!$row) { echo '<p class="sn-ir-error">فاکتور پیدا نشد یا خواندن آن ممکن نیست.</p>'; return; }
+        $merge=SN_Invoice_Merge::group_annotation($id);
+        if($merge){echo '<p class="sn-ir-notice">'.esc_html($merge['notice']).' · مرجع: '.esc_html($merge['canonical_invoice_code']).'</p>';}
+        $row=(array)SN_Invoice_Merge::effective_invoice((object)$row);
+        $originals=SN_Invoice_Merge::scoped_originals((object)$row,static fn($r)=>self::allowed());
+        $ids=array_map(static fn($r)=>(int)$r->id,$originals);$marks=implode(',',array_fill(0,count($ids),'%d'));
         echo '<h2>فاکتور '.esc_html($row['invoice_code']).' <small>#'.esc_html((string)$id).'</small></h2>';
         echo '<section class="sn-ir-card"><h3>مشتری و مشخصات فاکتور</h3>';
         self::fields($row,['customer_name'=>'نام مشتری','customer_phone'=>'موبایل','customer_phone_secondary'=>'تلفن دوم','province'=>'استان','city'=>'شهر','customer_address'=>'نشانی','customer_postal_code'=>'کد پستی','seller_id'=>['فروشنده','user'],'issued_by_user_id'=>['صادرکننده','user'],'customer_wp_id'=>'شناسه کاربر مشتری','lead_id'=>'شناسه سرنخ','wc_order_id'=>'شناسه سفارش','created_at'=>['تاریخ صدور','date'],'updated_at'=>['آخرین تغییر','date']]);
@@ -374,18 +379,18 @@ final class SN_Invoice_Review
         echo '<div class="sn-ir-table-wrap"><table><thead><tr><th>محصول</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th><th>هدیه</th></tr></thead><tbody>';
         foreach ($items as $item) { echo '<tr><td>'.esc_html($item['product_name']).'<small>#'.esc_html($item['product_id']).'</small></td><td>'.esc_html($item['qty']).'</td><td>'.esc_html(self::money($item['unit_price'])).'</td><td>'.esc_html(self::money($item['total_price'])).'</td><td>'.(!empty($item['is_free'])?'بله':'خیر').'</td></tr>'; }
         echo '</tbody></table></div></section><section class="sn-ir-card"><h3>مراحل پرداخت</h3>';
-        $stages=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_invoice_payment_stages WHERE invoice_id=%d ORDER BY stage_no,id",$id),ARRAY_A) ?: [];
+        $stages=$wpdb->get_results($wpdb->prepare("SELECT s.*,i.invoice_code original_invoice_code FROM {$wpdb->prefix}sn_invoice_payment_stages s INNER JOIN {$wpdb->prefix}sn_invoices i ON i.id=s.invoice_id WHERE s.invoice_id IN ({$marks}) ORDER BY s.created_at,s.id",...$ids),ARRAY_A) ?: [];
         if (!$stages) { echo '<p>مرحلهٔ جداگانه‌ای ثبت نشده است.</p>'; }
         foreach ($stages as $stage) {
-            echo '<details open><summary>مرحله '.esc_html($stage['stage_no']).' · '.esc_html(self::label($stage['status'])).' · '.esc_html(self::money($stage['requested_amount'])).'</summary>';
+            echo '<details open><summary>'.esc_html($stage['original_invoice_code']).' / مرحله '.esc_html($stage['stage_no']).' · '.esc_html(self::label($stage['status'])).' · '.esc_html(self::money($stage['requested_amount'])).'</summary>';
             self::fields($stage,['stage_type'=>['نوع مرحله','status'],'pay_method'=>['روش پرداخت','status'],'payment_source'=>'منبع پرداخت','payment_ref_id'=>'کد پیگیری','issued_by_user_id'=>['صادرکننده','user'],'approved_by_user_id'=>['تأییدکننده','user'],'created_at'=>['ایجاد','date'],'paid_at'=>['پرداخت','date'],'approved_at'=>['تأیید','date'],'note'=>'یادداشت']);
             echo SN_Helpers::receipt_links($stage).'</details>';
         }
         echo '</section><section class="sn-ir-card"><h3>تراکنش‌ها و فیش‌های هر پرداخت</h3>';
-        $payments=SN_Payment_Transactions::rows((object)$row);
+        $payments=SN_Payment_Transactions::rows((object)$row,true,static fn($r)=>self::allowed());
         if (!$payments) { echo '<p>تراکنش جداگانه‌ای ثبت نشده است.</p>'; }
         foreach ($payments as $payment) {
-            echo '<details open><summary>تراکنش #'.esc_html($payment['id']).' · مرحله '.esc_html($payment['stage_no']).' · '.esc_html($payment['status_label']).' · '.esc_html(self::money($payment['amount'])).'</summary>';
+            echo '<details open><summary>'.esc_html($payment['original_invoice_code']??$row['invoice_code']).' · '.esc_html($payment['event_kind']??'payment').' · '.esc_html($payment['event_key']??('PAY-'.$payment['id'])).' · مرحله '.esc_html($payment['stage_no']).' · '.esc_html($payment['status_label']).' · '.esc_html(self::money($payment['amount'])).'</summary>';
             self::fields($payment,['ref_id'=>'کد پیگیری','pay_method'=>['روش پرداخت','status'],'source_label'=>'منبع ثبت','uploaded_by_user_id'=>['ثبت‌کننده','user'],'created_at'=>['ایجاد','date'],'updated_at'=>['به‌روزرسانی','date']]);
             self::proof_fields((array)$payment['proof']);
             echo SN_Helpers::receipt_links($payment).'</details>';

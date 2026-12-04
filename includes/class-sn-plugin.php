@@ -7,6 +7,7 @@ require_once __DIR__ . '/class-sn-payment-tracking.php';
 require_once __DIR__ . '/class-sn-hr-workforce-filters.php';
 require_once __DIR__ . '/class-sn-hr-invoice-reissue.php';
 require_once __DIR__ . '/class-sn-invoice-sms-policy.php';
+require_once __DIR__ . '/class-sn-invoice-merge.php';
 require_once __DIR__ . '/reports/class-sn-invoice-financial-report.php';
 require_once __DIR__ . '/trait-sn-mis-portal.php';
 require_once __DIR__ . '/trait-sn-sales-branches.php';
@@ -3032,8 +3033,9 @@ class SN_Plugin
 					foreach ($batch as $r) {
 						$label = SN_Invoice_Financial_Report::status_label((string)$r['status']);
 						if ($r['is_gateway'] && $r['status']==='pending') { $label = 'درخواست درگاه؛ واریز تأیید نشده'; }
-						$write(['PAY-'.$r['id'],$r['invoice_id'],$r['invoice_code'],$r['customer_name'],$r['customer_phone'],$r['seller_id'],$chain_map[(int)$r['seller_id']]['seller_name'] ?? '—',$r['payment_stage_no'],$r['stage_amount'] ?? '',$r['amount'],$label,SN_Invoice_Financial_Report::method_label((string)$r['pay_method']),SN_Invoice_Financial_Report::source_label((string)$r['payment_source']),$r['is_gateway'] ? 'رکورد درگاه' : 'واریز ثبت‌شده',SN_Helpers::gregorian_to_jalali_date((string)$r['created_at']),SN_Helpers::gregorian_to_jalali_date((string)$r['updated_at'])],[7,8,9]);
-						$after = (int)$r['id'];
+                        $stage_only=($r['event_kind']??'')==='stage_approval';
+						$write([$stage_only?$r['event_key']:'PAY-'.$r['id'],$r['invoice_id'],$r['invoice_code'],$r['customer_name'],$r['customer_phone'],$r['seller_id'],$chain_map[(int)$r['seller_id']]['seller_name'] ?? '—',$r['payment_stage_no'],$r['stage_amount'] ?? '',$r['amount'],$label,SN_Invoice_Financial_Report::method_label((string)$r['pay_method']),SN_Invoice_Financial_Report::source_label((string)$r['payment_source']),$stage_only?'تأیید اداری مرحله؛ بدون ردیف پرداخت':($r['is_gateway'] ? 'رکورد درگاه' : 'واریز ثبت‌شده'),SN_Helpers::gregorian_to_jalali_date((string)$r['created_at']),SN_Helpers::gregorian_to_jalali_date((string)$r['updated_at'])],[7,8,9]);
+						$after = (int)($r['merge_cursor']??$r['id']);
 					}
 				} while (count($batch)===200);
 			} else {
@@ -6524,7 +6526,7 @@ class SN_Plugin
 			$public_customer_access = true;
 		}
 		$display_code = (string)$invoice->invoice_code;
-		if ($public_customer_access && class_exists('SN_Dot_Flow')) {
+		if ($public_customer_access && !SN_Invoice_Merge::group((int)$invoice->id) && class_exists('SN_Dot_Flow')) {
 			$dot = SN_Dot_Flow::instance();
 			$anchor = $dot->conversion_invoice_anchor($invoice);
 			$display_code = (string)$anchor->invoice_code;
@@ -6632,7 +6634,9 @@ class SN_Plugin
 		$final_total = (float) (($invoice->final_total ?? 0) ?: ($invoice->product_price ?? 0));
 		$payment_totals = $this->sn_invoice_payment_totals($invoice);
 		$payment_gate = $this->sn_invoice_customer_payment_gate($invoice, 'view');
-        $invoice_transactions = SN_Payment_Transactions::rows($invoice);
+        $merge_authorize = fn($original) => $public_customer_access || !empty($this->sn_internal_invoice_info_access($original, 0, (string)$original->invoice_code)['allowed']);
+        $invoice_transactions = SN_Payment_Transactions::rows($invoice,true,$merge_authorize);
+        $merge_annotation=SN_Invoice_Merge::group_annotation((int)$invoice->id);
 		if ($public_customer_access && empty($payment_gate['allowed'])) {
 			// Do not disclose destination card data to a customer when no active payment is payable.
 			$card_number = '';
@@ -6651,7 +6655,14 @@ class SN_Plugin
 			}
 			unset($payment_stage);
 		}
-		$dot_payment_context = class_exists('SN_Dot_Flow') ? SN_Dot_Flow::instance()->invoice_conversion_payment_context((int) $invoice->id) : [];
+        if($merge_annotation){
+            $originals=SN_Invoice_Merge::scoped_originals($invoice,$merge_authorize);$payment_stages=[];
+            foreach($originals as $original){
+                $original_stages=$wpdb->get_results($wpdb->prepare("SELECT id,stage_no,stage_type,requested_amount,status,pay_method,payment_source,approved_by_user_id,approved_at,paid_at,created_at,note FROM {$stage_table} WHERE invoice_id=%d ORDER BY stage_no,id",(int)$original->id),ARRAY_A)?:[];
+                foreach($original_stages as $st){$st['original_invoice_id']=(int)$original->id;$st['original_invoice_code']=(string)$original->invoice_code;$st['status_label']=SN_Helpers::status_label($st['status']);$st['display_date_jalali']=SN_Helpers::gregorian_to_jalali_date($st['approved_at']?:($st['paid_at']?:$st['created_at']));$payment_stages[]=$st;}
+            }
+        }
+		$dot_payment_context = !$merge_annotation && class_exists('SN_Dot_Flow') ? SN_Dot_Flow::instance()->invoice_conversion_payment_context((int) $invoice->id) : [];
 		$response_payment_plan = (string) $payment_totals['plan'];
 		$response_payment_total = (float) $payment_totals['total'];
 		$response_paid_total = (float) $payment_totals['paid'];
@@ -6667,6 +6678,12 @@ class SN_Plugin
 			$response_is_fully_paid = ! empty($dot_payment_context['is_completed']);
 			$payment_stages = is_array($dot_payment_context['payment_stages'] ?? null) ? $dot_payment_context['payment_stages'] : $payment_stages;
 		}
+        if($merge_annotation && $merge_annotation['is_source']){
+            $response_payment_total=(float)($invoice->payment_total_amount?:$invoice->final_total);
+            $response_paid_total=(float)$invoice->paid_total_amount;
+            $response_remaining=max(0,$response_payment_total-$response_paid_total);
+            $response_is_fully_paid=false;
+        }
 		$response_is_staged_payment = $response_payment_plan === 'partial';
 		$response_payment_block_reason = (string) ($payment_gate['message'] ?? '');
 		if (! $response_is_staged_payment && strpos($response_payment_block_reason, 'مرحله پرداخت') !== false) {
@@ -6691,7 +6708,8 @@ class SN_Plugin
 			'invoice_info_access_version' => $invoice_info_access_version,
 			'payment_access_token' => $payment_access_token,
 			'invoice' => [
-				'catalog_discounts' => SN_Sales_Catalog::invoice_snapshot($invoice),
+				'merge' => $merge_annotation,
+                'catalog_discounts' => SN_Sales_Catalog::invoice_snapshot($invoice),
 				'id'             => $invoice->id,
 				'code'           => $display_code,
 				'customer_name'  => $invoice->customer_name,
@@ -6723,7 +6741,7 @@ class SN_Plugin
 				'dot_option_title' => (string) ($dot_payment_context['option_title'] ?? ''),
 				'dot_payment_type' => (string) ($dot_payment_context['payment_type'] ?? ''),
 				'dot_payment_type_label' => (string) ($dot_payment_context['payment_type_label'] ?? ''),
-				'payment_stages' => $response_is_staged_payment ? $payment_stages : [],
+				'payment_stages' => ($response_is_staged_payment || $merge_annotation) ? $payment_stages : [],
 				'coupon_code'    => isset($invoice->coupon_code) ? (string) $invoice->coupon_code : '',
 				'coupon_discount_amount' => isset($invoice->coupon_discount_amount) ? (float) $invoice->coupon_discount_amount : 0,
 				'status'         => $invoice->status,
@@ -6933,6 +6951,9 @@ class SN_Plugin
 	private function sn_invoice_payment_totals($invoice): array
 	{
 		$inv = is_object($invoice) ? $invoice : (object) $invoice;
+        $merge=SN_Invoice_Merge::group_annotation((int)($inv->id??0));
+        if($merge && $merge['is_source'])return ['plan'=>(string)($inv->payment_plan??'partial'),'total'=>0.0,'paid'=>0.0,'remaining'=>0.0,'due'=>0.0,'stage_no'=>(int)($inv->current_payment_stage??1),'workflow_status'=>'merged_source','merge'=>$merge];
+		$inv = SN_Invoice_Merge::effective_invoice($inv);
 		$catalog_snapshot = trim((string) ($inv->catalog_discounts_snapshot ?? ''));
 		$catalog_discount = max(0, (float) (($inv->discount_total ?? 0) ?: ($inv->discount_amount ?? 0)));
 		$catalog_final = max(0, (float) ($inv->final_total ?? 0));
@@ -6989,6 +7010,11 @@ class SN_Plugin
 	{
 		$inv = is_object($invoice) ? $invoice : (object) $invoice;
 		$totals = $this->sn_invoice_payment_totals($inv);
+        if(SN_Invoice_Merge::group((int)($inv->id??0))){
+            $grant=is_string($_POST['merge_stage_token']??null)?sanitize_text_field(wp_unslash($_POST['merge_stage_token'])):'';
+            $error=SN_Invoice_Merge::public_payment_error($inv,$grant);
+            if($error!=='')return ['allowed'=>false,'fully_paid'=>false,'totals'=>$totals,'message'=>$error];
+        }
 		$status = sanitize_key((string) ($inv->status ?? ''));
 		$workflow = sanitize_key((string) ($totals['workflow_status'] ?? ''));
 		$fully_paid = (float) $totals['remaining'] <= 0.5 || $workflow === 'completed';
@@ -7037,6 +7063,7 @@ class SN_Plugin
 	private function sn_sync_unpaid_invoice_payment_total(int $invoice_id, float $new_total): array
 	{
 		global $wpdb;
+        if(SN_Invoice_Merge::group($invoice_id,true))return ['success'=>false,'message'=>'مبلغ گروه ادغام قابل تغییر نیست.'];
 		$new_total = max(0, $new_total);
 		if ($invoice_id < 1 || $new_total <= 0) { return ['success'=>false,'message'=>'مبلغ نهایی فاکتور نامعتبر است']; }
 		$invoice_table = $wpdb->prefix . 'sn_invoices';
@@ -7210,6 +7237,9 @@ class SN_Plugin
 		if ($is_archived && ! $revived_from_archive) { $wpdb->query('ROLLBACK'); return ['success'=>false,'message'=>'این فاکتور بایگانی یا لغو شده است']; }
 		$current_stage_no = max(1, (int) $totals['stage_no']);
 		$stage_no = $stage_no_override > 0 ? $stage_no_override : $current_stage_no;
+		$merge_error = SN_Invoice_Merge::mutation_error($invoice_id, $stage_no);
+		if ($merge_error !== '') { $wpdb->query('ROLLBACK'); return ['success'=>false,'message'=>$merge_error]; }
+        if($pay_method==='admin' && SN_Invoice_Merge::group($invoice_id,true)){$wpdb->query('ROLLBACK');return ['success'=>false,'message'=>'برای مرحله تازهٔ گروه ادغام، واریز مستقل ثبت و بررسی شود؛ تأیید اداری بدون واریز تازه مجاز نیست.'];}
 		$stage = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$stage_table} WHERE invoice_id=%d AND stage_no=%d FOR UPDATE", $invoice_id, $stage_no));
 		if ($stage_no_override > 0 && $stage_no !== $current_stage_no && (! $stage || ! in_array((string)$stage->status, ['paid','approved'], true))) {
 			$wpdb->query('ROLLBACK');
@@ -7583,6 +7613,7 @@ class SN_Plugin
 	{
 		global $wpdb;
 		$id = (int) $invoice->id;
+        if(SN_Invoice_Merge::group($id,true))return 'سوابق گروه ادغام قابل ویرایش یا تغییر مبلغ نیست؛ تطبیق مالی مستقل لازم است.';
 		if ($this->sn_invoice_is_conversion_payment($id)) { return SN_Dot_Flow::INVOICE_CONVERSION_EDIT_NOTICE; }
         if (SN_Subscription_Plus::instance()->handles_invoice($id)) { return 'اقلام و قیمت اشتراک+ پس از صدور ثابت است؛ برای تغییر، پیش‌فاکتور قبلی را لغو و دوباره صادر کنید.'; }
 		$link_table = $wpdb->prefix . 'sn_dot_invoice_links';
@@ -7913,6 +7944,7 @@ class SN_Plugin
 	 */
 	private function sn_issue_owned_invoice_payment_stage(int $invoice_id, int $actor_id, string $mode, float $requested_amount = 0, string $note = '', int $cash_case_id = 0, int $expected_stage = 0, int $dot_case_id = 0): array
 	{
+		if (SN_Invoice_Merge::group($invoice_id)) { return ['success'=>false,'message'=>'صدور مرحله برای گروه ادغام فقط از مسیر مجاز و با تطبیق تازه انجام می‌شود.']; }
 		$this->maybe_create_tables();
 		global $wpdb;
 		$invoice_table = $wpdb->prefix . 'sn_invoices';
@@ -8163,7 +8195,8 @@ class SN_Plugin
         if (empty($access['success']) && empty($access['internal_denied'])) { $access = $this->sn_validate_public_invoice_access($code,$this->sn_public_access_token(),'view'); }
         if (empty($access['success']) || empty($access['invoice'])) { SN_Helpers::send_json(false,'دسترسی به تراکنش‌های این فاکتور مجاز نیست'); return; }
         $invoice = $access['invoice']; $totals = $this->sn_invoice_payment_totals($invoice);
-        $rows = SN_Payment_Transactions::rows($invoice);
+            $public_history=empty($access['internal']);
+            $rows = SN_Payment_Transactions::rows($invoice,true,fn($original)=>$public_history || !empty($this->sn_internal_invoice_info_access($original,0,(string)$original->invoice_code)['allowed']));
         SN_Helpers::send_json(true,'',['transactions'=>$rows,'gateway_guard'=>SN_Payment_Gateway_Guard::snapshot((int)$invoice->id,(int)$totals['stage_no']),'transaction_summary'=>SN_Payment_Transactions::summary($rows,(int)$totals['stage_no'],(float)$totals['due'])]);
     }
 
@@ -8391,6 +8424,7 @@ class SN_Plugin
 			$fail_and_redirect('asanpardakht_verify_failed', 'asanpardakht');
 		}
 		$finish_cancelled_return = function (string $authority) use ($gateway, $wpdb, $invoice_id, $callback_stage_no, $base_redirect, $invoice_page, $gw, $fail_and_redirect): void {
+            if (SN_Invoice_Merge::historical($invoice_id,$callback_stage_no)) { $fail_and_redirect('سابقه درخواست تاریخی تغییر نکرد؛ وضعیت ادغام را از واحد مالی پیگیری کنید.'); }
 			if ($authority !== '') {
 				$table = $wpdb->prefix . 'sn_payments';
 				$changed = $wpdb->query($wpdb->prepare(
@@ -27250,10 +27284,12 @@ class SN_Plugin
 			$summary = $report->summary($where,$args);
 			$total = (int)$summary['invoice_count']; $per = 50; $pages = max(1,(int)ceil($total/$per));
 			$page = min($pages,max(1,absint($_GET['paged'] ?? 1)));
-			$list = "SELECT i.* FROM {$wpdb->prefix}sn_invoices i WHERE {$where} ORDER BY i.id DESC LIMIT %d OFFSET %d";
+            $read_invoices=SN_Invoice_Merge::invoice_source($wpdb);
+			$list = "SELECT i.* FROM {$read_invoices} i WHERE {$where} ORDER BY i.id DESC LIMIT %d OFFSET %d";
 			$invs = $wpdb->get_results($wpdb->prepare($list,...array_merge($args,[$per,($page-1)*$per])),ARRAY_A);
 			if ($wpdb->last_error !== '' || !is_array($invs)) { throw new RuntimeException('Invoice read failed'); }
 			$financial = $report->for_ids(array_column($invs,'id'));
+			$stage_histories = SN_Payment_Transactions::stage_history($invs);
 			$item_labels = $report->item_labels(array_column($invs,'id'));
 			$group_stats = $this->sn_admin_invoice_group_stats($filters);
 			$review_filters = array_replace($filters,['status'=>'needs_review']);
@@ -27323,10 +27359,10 @@ class SN_Plugin
 			</div>
 			<div style="overflow:auto" tabindex="0" role="region" aria-label="جدول فاکتورها؛ برای دیدن ستون‌ها پیمایش افقی کنید"><table class="wp-list-table widefat striped sn-invoice-report-table" style="min-width:2400px">
 				<thead><tr><th>انتخاب</th><th>کد فاکتور / شناسه یکتا</th><th>مشتری</th><th>پیگیری / فرآیند</th><th>وضعیت سند ثبت‌شده</th><th>وضعیت مالی دفتر</th><th>تسویه / دریافتی / مانده</th><th>مغایرت با دفتر</th><th>مبلغ فاکتور</th><th>موبایل</th><th>روش ثبت‌شده فاکتور</th><th>محصول</th><th>فروشنده</th><th>سرپرست</th><th>ارشد</th><th>مدیر فروش</th><th>شعبه فعلی</th><th>معاونت</th><th>تاریخ</th><th>عملیات</th></tr></thead><tbody>
-				<?php foreach ($invs as $inv) : $seller_id=$this->sn_invoice_effective_seller_id_for_admin($inv); $chain=$chain_map[$seller_id] ?? []; $f=$financial[(int)$inv['id']]; $is_receipt=(bool)$f['review_required']; ?>
-				<tr>
+				<?php foreach ($invs as $inv) : $seller_id=$this->sn_invoice_effective_seller_id_for_admin($inv); $chain=$chain_map[$seller_id] ?? []; $f=$financial[(int)$inv['id']]; $is_receipt=(bool)$f['review_required']; $history=$stage_histories[(int)$inv['id']] ?? ['available'=>false,'stages'=>[]]; $stage_summary=['remaining'=>$f['remaining_amount']]; ?>
+				<tr data-sn-invoice-main="true">
 					<td><input type="checkbox" form="sn-bulk-invoice-filters" name="sn_bulk_ids[]" value="<?php echo esc_attr((string)$inv['id']); ?>" aria-label="<?php echo esc_attr('انتخاب فاکتور ' . $inv['invoice_code']); ?>"></td>
-					<td><code><?php echo esc_html($inv['invoice_code']); ?></code><br><small>شناسه <?php echo esc_html((string)$inv['id']); ?></small><?php if (isset($references[(int)$inv['id']])) : ?><br><small>خرید مرجع: <?php echo esc_html($references[(int)$inv['id']]['invoice_code']); ?>؛ مرحله <?php echo esc_html((string)$references[(int)$inv['id']]['stage_no']); ?></small><?php endif; ?></td>
+					<td><code dir="ltr"><?php echo esc_html($inv['invoice_code']); ?></code><?php echo SN_Payment_Transactions::render_stage_history($history,$stage_summary); ?><br><small>شناسه <?php echo esc_html((string)$inv['id']); ?></small><?php if (isset($references[(int)$inv['id']])) : ?><br><small>خرید مرجع: <?php echo esc_html($references[(int)$inv['id']]['invoice_code']); ?>؛ مرحله <?php echo esc_html((string)$references[(int)$inv['id']]['stage_no']); ?></small><?php endif; ?></td>
 					<td><?php echo esc_html((string)$inv['customer_name']); ?></td>
 					<td><?php echo esc_html(SN_Invoice_Financial_Report::status_label((string)$inv['status'])); ?></td><td><?php echo esc_html(SN_Invoice_Financial_Report::status_label((string)$inv['invoice_status'])); ?></td>
 					<td><?php echo esc_html(SN_Invoice_Financial_Report::finance_label($f)); ?><br><small>ثبت‌شده فاکتور: <?php echo esc_html(SN_Invoice_Financial_Report::status_label((string)$inv['payment_status'])); ?></small></td>
@@ -27340,6 +27376,7 @@ class SN_Plugin
 					<td><?php echo esc_html(SN_Helpers::gregorian_to_jalali_date((string)$inv['created_at'])); ?></td>
 					<td><?php $as_url = $this->sn_after_sales_context_url((string) ($inv['invoice_code'] ?? '')); if ($as_url) : ?><a href="<?php echo esc_url($as_url); ?>" class="button button-small sn-internal-context-link">پرونده خدمات پس از فروش</a><?php endif; ?><?php echo SN_Helpers::receipt_links($inv); ?><?php if ($is_receipt) : ?><button class="button button-primary sn-confirm-payment" data-id="<?php echo esc_attr((string) ($inv['id'] ?? '')); ?>" style="display:block;width:100%;margin:4px 0">✅ تایید مالی</button><button class="button sn-cancel-payment" data-id="<?php echo esc_attr((string) ($inv['id'] ?? '')); ?>" style="display:block;width:100%;margin-bottom:6px">❌ رد فیش</button><?php endif; ?><select class="sn-admin-status-sel" data-id="<?php echo esc_attr((string) ($inv['id'] ?? '')); ?>" style="width:100%;margin-top:4px;font-size:11px"><option value="">✏ تغییر وضعیت...</option><option value="pre_invoice">📋 پیش‌فاکتور</option><option value="paid">✅ تبدیل به فاکتور</option><option value="cancelled">❌ لغو کردن</option></select></td>
 				</tr>
+				<?php echo SN_Payment_Transactions::render_stage_rows($history,$stage_summary,20); ?>
 				<?php endforeach; ?>
 				<?php if (!$invs) : ?><tr><td colspan="20">فاکتوری مطابق فیلتر فعلی یافت نشد.</td></tr><?php endif; ?>
 				</tbody></table></div>
@@ -27678,6 +27715,8 @@ class SN_Plugin
 					}
 					return '';
 				};
+                $merge=SN_Invoice_Merge::group_annotation((int)$get('id'));
+                if($merge && $merge['is_source'])return 'سابقهٔ ادغام‌شده در '.$merge['canonical_invoice_code'];
 				$stored_status = (string) ($get('status') ?: '');
 				$effective_status = (string) ($get('payment_status') ?: ($get('invoice_status') ?: $stored_status));
 				// A stale compatibility column must not hide the persisted final decision.
@@ -27742,6 +27781,8 @@ class SN_Plugin
 				}
 				$seller_id = (! empty($scope_decision['enforced'])) ? (int) $user->ID : (int) $user->ID;
 				$invoice_table = $wpdb->prefix . 'sn_invoices';
+                $merge_invoice_source=SN_Invoice_Merge::invoice_source($wpdb);
+                $merge_invoice_search_source=SN_Invoice_Merge::invoice_source($wpdb,$q!=='');
 				$dot_links_table = $wpdb->prefix . 'sn_dot_invoice_links';
 				// Conversion-payment invoices are visible to the user who actually issued
 				// them. This preserves the original seller relation for reporting while
@@ -27773,25 +27814,25 @@ class SN_Plugin
 				elseif ($tab === 'staged_incomplete') { $where[] = $staged_incomplete_condition; }
 				$base_args = [$seller_id];
 				$summary = [
-					'all' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition}", ...$base_args)),
-					'pre_invoice' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$pre_invoice_condition}", ...$base_args)),
-					'paid' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$paid_condition}", ...$base_args)),
-					'rejected' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$rejected_condition}", ...$base_args)),
-					'recontact' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$recontact_condition}", ...$base_args)),
-					'cancelled' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$cancelled_condition}", ...$base_args)),
-					'staged_completed' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$staged_completed_condition}", ...$base_args)),
-					'staged_incomplete' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$staged_incomplete_condition}", ...$base_args)),
+					'all' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$merge_invoice_source} {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition}", ...$base_args)),
+					'pre_invoice' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$merge_invoice_source} {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$pre_invoice_condition}", ...$base_args)),
+					'paid' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$merge_invoice_source} {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$paid_condition}", ...$base_args)),
+					'rejected' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$merge_invoice_source} {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$rejected_condition}", ...$base_args)),
+					'recontact' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$merge_invoice_source} {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$recontact_condition}", ...$base_args)),
+					'cancelled' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$merge_invoice_source} {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$cancelled_condition}", ...$base_args)),
+					'staged_completed' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$merge_invoice_source} {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$staged_completed_condition}", ...$base_args)),
+					'staged_incomplete' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$merge_invoice_source} {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$staged_incomplete_condition}", ...$base_args)),
 				];
-				$paid_amount = (float) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(SUM(product_price),0) FROM {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$paid_condition}", ...$base_args));
+				$paid_amount = (float) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(SUM(product_price),0) FROM {$merge_invoice_source} {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition} AND {$paid_condition}", ...$base_args));
 				$received_amount_sql = $this->sn_invoice_received_amount_sql();
-				$received_amount = (float) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(SUM({$received_amount_sql}),0) FROM {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition}", ...$base_args));
+				$received_amount = (float) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(SUM({$received_amount_sql}),0) FROM {$merge_invoice_source} {$invoice_table} WHERE seller_id=%d AND {$seller_visibility_condition}", ...$base_args));
 				if ($summary_only) {
 					SN_Helpers::send_json(true, '', ['invoices'=>[], 'items'=>[], 'page'=>$page, 'limit'=>$limit, 'total'=>0, 'summary'=>$summary, 'paid_amount'=>$paid_amount, 'received_amount'=>$received_amount, 'summary_only' => true]);
 					return;
 				}
 				$sql_where = implode(' AND ', array_map(function($w){ return '(' . $w . ')'; }, $where));
-				$total = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$invoice_table} WHERE {$sql_where}", ...$args));
-				$rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$invoice_table} WHERE {$sql_where} ORDER BY id DESC LIMIT %d OFFSET %d", ...array_merge($args, [$limit, $offset])), ARRAY_A);
+				$total = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$merge_invoice_search_source} {$invoice_table} WHERE {$sql_where}", ...$args));
+				$rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$merge_invoice_search_source} {$invoice_table} WHERE {$sql_where} ORDER BY id DESC LIMIT %d OFFSET %d", ...array_merge($args, [$limit, $offset])), ARRAY_A);
 				$conversion_kinds = $this->sn_invoice_list_conversion_kinds($rows);
 				$dot_results = [];
 				if ($rows && class_exists('SN_Dot_Flow')) {
@@ -27800,7 +27841,8 @@ class SN_Plugin
 				$project_results = ($rows && class_exists('SN_Projects')) ? SN_Projects::instance()->project_summaries_for_invoices(array_column($rows, 'id'), (int) $user->ID) : [];
 				$stage_histories = SN_Payment_Transactions::stage_history($rows ?: []);
 				foreach ($rows as &$row) {
-					$row['stage_history'] = $stage_histories[(int)$row['id']] ?? ['available'=>false,'stages'=>[]];
+					$row['merge']=SN_Invoice_Merge::group_annotation((int)$row['id']);
+                    $row['stage_history'] = $stage_histories[(int)$row['id']] ?? ['available'=>false,'stages'=>[]];
 					$row['product_name'] = $this->sn_invoice_items_label((int)$row['id'], (int)$row['product_id']);
 					$row['amount_fmt'] = SN_Helpers::format_price((float)$row['product_price']);
 					$row['payment_summary'] = $this->sn_invoice_payment_totals((object) $row);
@@ -27887,6 +27929,7 @@ class SN_Plugin
 					return;
 				}
 				global $wpdb;
+                if(SN_Invoice_Merge::group($id,true)){SN_Helpers::send_json(false,'تغییر مستقیم سابقه گروه ادغام مجاز نیست.');return;}
                 $guard_invoice=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d",$id));
                 if($guard_invoice && SN_Receipt_Review::stage_amounts($id,(int)$guard_invoice->current_payment_stage)['modern']) { SN_Helpers::send_json(false,'تغییر مستقیم وضعیت رسید مستقل مجاز نیست؛ از مسیر بررسی هر واریز استفاده کنید.');return; }
 				if ($status === 'paid') {
@@ -27937,6 +27980,7 @@ class SN_Plugin
 					return;
 				}
 				global $wpdb;
+                if(SN_Invoice_Merge::group($id,true)){SN_Helpers::send_json(false,'تغییر مستقیم سابقه گروه ادغام مجاز نیست.');return;}
                 $guard_invoice=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d",$id));
                 if($guard_invoice && SN_Receipt_Review::stage_amounts($id,(int)$guard_invoice->current_payment_stage)['modern']) { SN_Helpers::send_json(false,'رد گروهی رسیدهای مستقل مجاز نیست.');return; }
 				$wpdb->update($wpdb->prefix . 'sn_invoices', [
@@ -29460,6 +29504,7 @@ class SN_Plugin
 					$wpdb->query('ROLLBACK');
 					wp_die(! $invoice ? 'فاکتور یافت نشد' : 'ارجاع یافت نشد');
 				}
+                if(SN_Invoice_Merge::group($invoice_id,true)){$wpdb->query('ROLLBACK');wp_die('سابقه و ارجاع گروه ادغام قابل بایگانی یا تغییر نیست.');}
 				$is_current_owner = (int)($item->current_owner_user_id ?? 0) === $actor_id;
 				$is_original_seller = (int)($item->referral_original_seller_id ?? 0) === $actor_id;
 				$is_latest_assigner = (int)($item->workflow_assigned_by_user_id ?? 0) === $actor_id;
@@ -29543,6 +29588,7 @@ class SN_Plugin
 
 			public function on_invoice_paid(int $invoice_id, $invoice): void
 			{
+                if(SN_Invoice_Merge::group($invoice_id,true))return;
 				global $wpdb;
 				if (class_exists('SN_Dot_Flow') && SN_Dot_Flow::instance()->should_bypass_core_paid_flow($invoice_id)) { return; }
 
@@ -29594,6 +29640,7 @@ class SN_Plugin
 			/** Reverse only this plugin's posted seller/supervisor commission credits. */
 			public function on_invoice_financial_rejected_commission(int $invoice_id, $invoice = null, string $reason = ''): void
 			{
+                if(SN_Invoice_Merge::group($invoice_id,true))return;
 				global $wpdb;
 				$table = $wpdb->prefix . 'sn_wallet_transactions';
 				if ($invoice_id < 1 || ! $this->sn_wallet_table_exists($table)) { return; }
@@ -30091,11 +30138,23 @@ class SN_Plugin
 				$invoice = SN_Helpers::get_invoice_by_code($invoice_code);
 				if ($invoice && $access_token !== '' && !empty($invoice->access_token)) {
 					if (hash_equals((string)$invoice->access_token, $access_token)) {
+                        if (!in_array($action,['view','customer_action','customer_action_batch'],true)) {
+                            $grant=is_string($_POST['merge_stage_token']??null)?sanitize_text_field(wp_unslash($_POST['merge_stage_token'])):'';
+                            $error=SN_Invoice_Merge::public_payment_error($invoice,$grant);
+                            if($error!=='')return ['success'=>false,'invoice'=>null,'message'=>$error,'status'=>409];
+                        }
 						return ['success'=>true, 'invoice'=>$invoice];
 					}
 					if (class_exists('SN_Dot_Flow')) {
 						$stage = SN_Dot_Flow::instance()->conversion_invoice_stage($invoice, $access_token);
-						if ($stage) { return ['success'=>true, 'invoice'=>$stage]; }
+						if ($stage) {
+                            if(!in_array($action,['view','customer_action','customer_action_batch'],true)){
+                                $grant=is_string($_POST['merge_stage_token']??null)?sanitize_text_field(wp_unslash($_POST['merge_stage_token'])):'';
+                                $error=SN_Invoice_Merge::public_payment_error($stage,$grant);
+                                if($error!=='')return ['success'=>false,'invoice'=>null,'message'=>$error,'status'=>409];
+                            }
+                            return ['success'=>true, 'invoice'=>$stage];
+                        }
 					}
 				}
 				return ['success' => false, 'message' => 'لینک فاکتور معتبر نیست یا منقضی شده است. لطفاً لینک جدید دریافت کنید.', 'invoice' => null, 'status' => 403];
@@ -30512,6 +30571,8 @@ class SN_Plugin
                 if (!$in_batch && false === $wpdb->query('START TRANSACTION')) { return ['success'=>false,'message'=>'آغاز ثبت واریزی انجام نشد.']; }
 				$invoice = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$invoice_table} WHERE id=%d FOR UPDATE", $invoice_id));
 				if (! $invoice) { $wpdb->query('ROLLBACK'); return ['success'=>false,'message'=>'فاکتور یافت نشد']; }
+                $merge_error=SN_Invoice_Merge::mutation_error($invoice_id,(int)$invoice->current_payment_stage);
+                if($merge_error!==''){if($in_batch)throw new RuntimeException($merge_error);$wpdb->query('ROLLBACK');return ['success'=>false,'message'=>$merge_error];}
                 if (!$in_batch && max(1,(int)$invoice->current_payment_stage) !== $locked_stage) { $wpdb->query('ROLLBACK'); return ['success'=>false,'message'=>'مرحله پرداخت تغییر کرده است؛ اطلاعات را تازه‌سازی کنید.']; }
 				if ($source === 'customer_upload') {
 					$payment_gate = $this->sn_invoice_customer_payment_gate($invoice, 'card');
@@ -31074,6 +31135,8 @@ class SN_Plugin
 				if (false === $wpdb->query('START TRANSACTION')) { SN_Helpers::send_json(false,'آغاز ثبت رد مالی انجام نشد'); return; }
 				$inv=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$invoice_table} WHERE id=%d FOR UPDATE",$id));
 				if (! $inv) { $wpdb->query('ROLLBACK'); SN_Helpers::send_json(false,'فاکتور یافت نشد'); return; }
+                $merge_error=SN_Invoice_Merge::mutation_error($id,(int)$inv->current_payment_stage);
+                if($merge_error!==''){$wpdb->query('ROLLBACK');SN_Helpers::send_json(false,$merge_error);return;}
 				if ($guard && is_wp_error($check = $guard($inv))) {
 					$wpdb->query('ROLLBACK'); SN_Helpers::send_json(false,$check->get_error_message()); return;
 				}
@@ -31143,6 +31206,8 @@ class SN_Plugin
 				if (false === $wpdb->query('START TRANSACTION')) { return ['success'=>false,'message'=>'آغاز بازگشایی انجام نشد']; }
 				$inv = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$invoice_table} WHERE id=%d FOR UPDATE", $id));
 				if (! $inv) { $wpdb->query('ROLLBACK'); return ['success'=>false,'message'=>'فاکتور یافت نشد']; }
+                $merge_error=SN_Invoice_Merge::mutation_error($id,0);
+                if($merge_error!==''){$wpdb->query('ROLLBACK');return ['success'=>false,'message'=>$merge_error];}
 				if ($guard && is_wp_error($check = $guard($inv))) {
 					$wpdb->query('ROLLBACK'); return ['success'=>false,'message'=>$check->get_error_message()];
 				}
@@ -33886,6 +33951,7 @@ class SN_Plugin
 					'daily_attendance_total' => 0,
 				];
 				foreach ($invoices as $invoice_row) {
+                    if(SN_Invoice_Merge::group((int)$invoice_row['id'],true))continue;
 					$context = $this->sn_resolve_invoice_commission_context((int) ($invoice_row['id'] ?? 0), $invoice_row);
 					if ($filter_payment !== '' && (string) ($context['payment_method_normalized'] ?? '') !== $filter_payment) { continue; }
 					if ($filter_position !== '' && (string) ($context['seller_hr_position'] ?? '') !== $filter_position) { continue; }
@@ -34134,6 +34200,7 @@ class SN_Plugin
 						$seller_id = (int) ($item['seller_user_id'] ?? 0);
 						$invoice_id = (int) ($item['invoice_id'] ?? 0);
 						$amount = (float) ($item['calculated_commission'] ?? 0);
+                        if($invoice_id && SN_Invoice_Merge::group($invoice_id,true)){$skipped++;continue;}
 						if (! $seller_id || $amount <= 0 || ! empty($item['wallet_transaction_id']) || in_array((string) ($item['posting_status'] ?? ''), ['posted'], true)) {
 							$skipped++;
 							continue;
@@ -34236,6 +34303,7 @@ class SN_Plugin
 
 				global $wpdb;
 				$table = $wpdb->prefix . 'sn_invoices';
+                $merge_invoice_source=SN_Invoice_Merge::invoice_source($wpdb);
 				if (! $this->sn_table_exists_quiet($table)) {
 					SN_Helpers::send_json(true, '', ['items' => [], 'has_more' => false, 'scope' => 'no_invoice_table']);
 					return;
@@ -34334,7 +34402,7 @@ class SN_Plugin
 					return '1=1';
 				};
 
-				$run_query = function(array $scope_where, array $scope_args, int $take) use ($wpdb, $table, $cols, $q, $invoice_tab, $status_condition, $date_from_g, $date_to_g, $has_dot_cases, $dot_links_table, $dot_cases_table): array {
+				$run_query = function(array $scope_where, array $scope_args, int $take) use ($wpdb, $table, $merge_invoice_source, $cols, $q, $invoice_tab, $status_condition, $date_from_g, $date_to_g, $has_dot_cases, $dot_links_table, $dot_cases_table): array {
 					$take = max(1, min(51, $take));
 					$where = $scope_where;
 					$args = $scope_args;
@@ -34376,7 +34444,7 @@ class SN_Plugin
 					if ($has_dot_cases && in_array($invoice_tab, ['staged_completed','staged_incomplete'], true)) {
 						$join .= " LEFT JOIN {$dot_links_table} dl ON dl.invoice_id=i.id AND dl.flow_kind='conversion_payment' LEFT JOIN {$dot_cases_table} c ON c.id=dl.case_id";
 					}
-					$sql = "SELECT /* SN124_SUP_INV_FAST */ i.*, {$seller_expr} seller_name FROM {$table} i {$join} WHERE " . implode(' AND ', $where) . " ORDER BY {$order} LIMIT %d";
+					$sql = "SELECT /* SN124_SUP_INV_FAST */ i.*, {$seller_expr} seller_name FROM {$merge_invoice_source} i {$join} WHERE " . implode(' AND ', $where) . " ORDER BY {$order} LIMIT %d";
 					$args[] = $take;
 					return $wpdb->get_results($wpdb->prepare($sql, ...$args), ARRAY_A) ?: [];
 				};
@@ -34449,7 +34517,8 @@ class SN_Plugin
 
 				$stage_histories = SN_Payment_Transactions::stage_history($rows ?: []);
 				foreach ($rows as &$r) {
-					$r['stage_history'] = $stage_histories[(int)$r['id']] ?? ['available'=>false,'stages'=>[]];
+					$r['merge']=SN_Invoice_Merge::group_annotation((int)$r['id']);
+                    $r['stage_history'] = $stage_histories[(int)$r['id']] ?? ['available'=>false,'stages'=>[]];
 					$effective_status = (string) (($r['payment_status'] ?? '') ?: (($r['invoice_status'] ?? '') ?: ($r['status'] ?? '')));
 					// Keep database values untouched and expose presentation-only dates.
 					// Invoice rows are shared by the supervisor and sales-manager panels;
@@ -35149,6 +35218,11 @@ class SN_Plugin
 				$item_table = $wpdb->prefix . 'sn_invoice_items';
 				$items_ready = $this->sn_table_exists_quiet($item_table);
 				$payments_ready = $this->sn_table_exists_quiet($payment_table);
+                $merge_events=SN_Invoice_Merge::installed();
+                if($merge_events){$invoice_table=SN_Invoice_Merge::invoice_source($wpdb);$payment_table=SN_Invoice_Merge::payment_source($wpdb);}
+                $payment_seller=$merge_events?'p.original_seller_id':'i.seller_id';
+                $event_identity=$merge_events?',p.original_invoice_id,p.original_seller_id,p.event_kind,p.event_key':'';
+                $fallback_identity=$merge_events?",i.id original_invoice_id,i.seller_id original_seller_id,'invoice_fallback' event_kind,CONCAT('invoice-fallback:',i.id) event_key":'';
 				$success_values = "'paid','approved','verified','success','completed','financial_approved','gateway_paid','online_paid'";
 				$invoice_success = "(i.status IN ({$success_values}) OR i.invoice_status IN ({$success_values}) OR i.payment_status IN ({$success_values}) OR i.payment_workflow_status='completed' OR i.payment_completed_at IS NOT NULL OR i.paid_at IS NOT NULL)";
 				$product_names_sql = $items_ready
@@ -35157,8 +35231,8 @@ class SN_Plugin
 				$product_types_sql = $items_ready
 					? "COALESCE((SELECT GROUP_CONCAT(DISTINCT NULLIF(ii.product_type,'') ORDER BY ii.product_type SEPARATOR ',') FROM {$item_table} ii WHERE ii.invoice_id=i.id),'')"
 					: "''";
-				$append_filters = function(string $date_expr, bool $has_payment_alias) use ($filters, $items_ready, $item_table, $wpdb): array {
-					[$scope_sql, $scope_args] = $this->sn_report_seller_sql('i.seller_id', $filters);
+				$append_filters = function(string $date_expr, bool $has_payment_alias) use ($filters, $items_ready, $item_table, $wpdb, $payment_seller): array {
+					[$scope_sql, $scope_args] = $this->sn_report_seller_sql($has_payment_alias?$payment_seller:'i.seller_id', $filters);
 					$where = $scope_sql;
 					$args = $scope_args;
 					if (! empty($filters['date_from'])) { $where .= " AND {$date_expr} >= %s"; $args[] = $filters['date_from'] . ' 00:00:00'; }
@@ -35190,13 +35264,15 @@ class SN_Plugin
 				if ($payments_ready) {
 					$payment_date = 'COALESCE(p.updated_at,p.created_at,i.payment_completed_at,i.approved_at,i.paid_at,i.created_at)';
 					[$where, $where_args] = $append_filters($payment_date, true);
-					$selects[] = "SELECT p.id payment_id,p.payment_stage_no stage_no,i.id invoice_id,i.invoice_code,i.customer_name,i.customer_phone,i.product_id,i.seller_id,u.display_name seller_name,p.amount,p.status payment_status,COALESCE(NULLIF(p.pay_method,''),i.pay_method) pay_method,COALESCE(NULLIF(p.payment_source,''),i.payment_source) payment_source,{$payment_date} payment_at,{$product_names_sql} product_names,{$product_types_sql} product_types,'payment' row_source FROM {$payment_table} p INNER JOIN {$invoice_table} i ON i.id=p.invoice_id LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id WHERE p.status IN ({$success_values}) {$where}";
+                    $accepted=$merge_events?"(p.status IN ('approved','paid') OR (p.is_merged_event=0 AND p.status IN ({$success_values})))":"p.status IN ({$success_values})";
+                    $record_kind=$merge_events?'p.event_kind':"'payment'";
+					$selects[] = "SELECT p.id payment_id,p.payment_stage_no stage_no,i.id invoice_id,i.invoice_code,i.customer_name,i.customer_phone,i.product_id,{$payment_seller} seller_id,u.display_name seller_name,p.amount,p.status payment_status,COALESCE(NULLIF(p.pay_method,''),i.pay_method) pay_method,COALESCE(NULLIF(p.payment_source,''),i.payment_source) payment_source,{$payment_date} payment_at,{$product_names_sql} product_names,{$product_types_sql} product_types,{$record_kind} row_source{$event_identity} FROM {$payment_table} p INNER JOIN {$invoice_table} i ON i.id=p.invoice_id LEFT JOIN {$wpdb->users} u ON u.ID={$payment_seller} WHERE {$accepted} {$where}";
 					$args = array_merge($args, $where_args);
 				}
 				$fallback_date = 'COALESCE(i.payment_completed_at,i.approved_at,i.paid_at,i.financial_reviewed_at,i.updated_at,i.created_at)';
 				[$where, $where_args] = $append_filters($fallback_date, false);
 				$not_exists = $payments_ready ? " AND NOT EXISTS (SELECT 1 FROM {$payment_table} px WHERE px.invoice_id=i.id AND px.status IN ({$success_values}))" : '';
-				$selects[] = "SELECT 0 payment_id,COALESCE(i.current_payment_stage,1) stage_no,i.id invoice_id,i.invoice_code,i.customer_name,i.customer_phone,i.product_id,i.seller_id,u.display_name seller_name,COALESCE(NULLIF(i.paid_total_amount,0),NULLIF(i.payment_total_amount,0),NULLIF(i.final_total,0),i.product_price,0) amount,COALESCE(NULLIF(i.payment_status,''),NULLIF(i.invoice_status,''),i.status) payment_status,i.pay_method,i.payment_source,{$fallback_date} payment_at,{$product_names_sql} product_names,{$product_types_sql} product_types,'invoice_fallback' row_source FROM {$invoice_table} i LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id WHERE {$invoice_success}{$not_exists} {$where}";
+				$selects[] = "SELECT 0 payment_id,COALESCE(i.current_payment_stage,1) stage_no,i.id invoice_id,i.invoice_code,i.customer_name,i.customer_phone,i.product_id,i.seller_id,u.display_name seller_name,COALESCE(NULLIF(i.paid_total_amount,0),NULLIF(i.payment_total_amount,0),NULLIF(i.final_total,0),i.product_price,0) amount,COALESCE(NULLIF(i.payment_status,''),NULLIF(i.invoice_status,''),i.status) payment_status,i.pay_method,i.payment_source,{$fallback_date} payment_at,{$product_names_sql} product_names,{$product_types_sql} product_types,'invoice_fallback' row_source{$fallback_identity} FROM {$invoice_table} i LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id WHERE {$invoice_success}{$not_exists} {$where}";
 				$args = array_merge($args, $where_args);
 				return ['sql' => implode(' UNION ALL ', $selects), 'args' => $args];
 			}
@@ -35907,6 +35983,7 @@ class SN_Plugin
 			private function sn_cross_module_report_summary(array $filters): array
 			{
 				global $wpdb;
+                $merge_invoice_source=SN_Invoice_Merge::invoice_source($wpdb);
 				[$lead_seller_sql, $lead_seller_args] = $this->sn_report_seller_sql('seller_id', $filters);
 				[$lead_date_sql, $lead_date_args] = $this->sn_report_date_sql('imported_at', $filters);
 				[$invoice_seller_sql, $invoice_seller_args] = $this->sn_report_seller_sql('seller_id', $filters);
@@ -35917,7 +35994,7 @@ class SN_Plugin
 				$lead_sql = "SELECT COUNT(*) FROM {$wpdb->prefix}sn_leads WHERE 1=1 {$lead_seller_sql} {$lead_date_sql}";
 				$leads_count = (int) ($lead_args ? $wpdb->get_var($wpdb->prepare($lead_sql, ...$lead_args)) : $wpdb->get_var($lead_sql));
 				$invoice_args = array_merge($invoice_seller_args, $invoice_date_args, $status_args);
-				$invoice_sql = "SELECT COUNT(*) c, COALESCE(SUM(final_total),SUM(product_price),0) total, COALESCE(SUM(CASE WHEN status IN ('paid','approved') THEN COALESCE(final_total,product_price,0) ELSE 0 END),0) paid_total FROM {$wpdb->prefix}sn_invoices WHERE 1=1 {$invoice_seller_sql} {$invoice_date_sql} {$status_sql}";
+				$invoice_sql = "SELECT COUNT(*) c, COALESCE(SUM(final_total),SUM(product_price),0) total, COALESCE(SUM(CASE WHEN status IN ('paid','approved') THEN COALESCE(final_total,product_price,0) ELSE 0 END),0) paid_total FROM {$merge_invoice_source} i WHERE 1=1 {$invoice_seller_sql} {$invoice_date_sql} {$status_sql}";
 				$invoice_stats = ($invoice_args ? $wpdb->get_row($wpdb->prepare($invoice_sql, ...$invoice_args), ARRAY_A) : $wpdb->get_row($invoice_sql, ARRAY_A)) ?: ['c' => 0, 'total' => 0, 'paid_total' => 0];
 				$cards = [
 					['label' => 'لیدها', 'value' => $leads_count],
@@ -35940,13 +36017,14 @@ class SN_Plugin
 			private function sn_cross_module_report_sections(array $filters): array
 			{
 				global $wpdb;
+                $merge_invoice_source=SN_Invoice_Merge::invoice_source($wpdb);
 				$sections = [];
 				[$seller_sql, $seller_args] = $this->sn_report_seller_sql('i.seller_id', $filters);
 				[$date_sql, $date_args] = $this->sn_report_date_sql('i.created_at', $filters);
 				$status_sql = $filters['status'] !== '' ? ' AND i.status=%s' : '';
 				$status_args = $filters['status'] !== '' ? [$filters['status']] : [];
 				$performance_args = array_merge($seller_args, $date_args, $status_args);
-				$performance_sql = "SELECT i.seller_id,u.display_name,COUNT(*) invoices,COALESCE(SUM(COALESCE(i.final_total,i.product_price,0)),0) total,COALESCE(SUM(CASE WHEN i.status IN ('paid','approved') THEN COALESCE(i.final_total,i.product_price,0) ELSE 0 END),0) paid_total FROM {$wpdb->prefix}sn_invoices i LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id WHERE 1=1 {$seller_sql} {$date_sql} {$status_sql} GROUP BY i.seller_id,u.display_name ORDER BY total DESC LIMIT 20";
+				$performance_sql = "SELECT i.seller_id,u.display_name,COUNT(*) invoices,COALESCE(SUM(COALESCE(i.final_total,i.product_price,0)),0) total,COALESCE(SUM(CASE WHEN i.status IN ('paid','approved') THEN COALESCE(i.final_total,i.product_price,0) ELSE 0 END),0) paid_total FROM {$merge_invoice_source} i LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id WHERE 1=1 {$seller_sql} {$date_sql} {$status_sql} GROUP BY i.seller_id,u.display_name ORDER BY total DESC LIMIT 20";
 				$rows = ($performance_args ? $wpdb->get_results($wpdb->prepare($performance_sql, ...$performance_args), ARRAY_A) : $wpdb->get_results($performance_sql, ARRAY_A)) ?: [];
 				$sections[] = ['title' => 'عملکرد فروشنده‌ها', 'headers' => ['فروشنده', 'فاکتور', 'مبلغ کل', 'مبلغ پرداخت/تأیید شده'], 'rows' => array_map(function($r) { return [esc_html($r['display_name'] ?: ('#' . (int) $r['seller_id'])), esc_html((string) $r['invoices']), esc_html(SN_Helpers::format_price((float) $r['total'])), esc_html(SN_Helpers::format_price((float) $r['paid_total']))]; }, $rows)];
 				if ($this->sn_table_exists_quiet($wpdb->prefix . 'sn_after_sales_cases')) {
@@ -35972,9 +36050,13 @@ class SN_Plugin
             /** Append references after the caller's authorization/filtering. No financial writes. */
             private function sn_payment_trace_export_rows(array $rows): array
             {
-                $context = SN_Payment_Transactions::trace_context(array_column($rows, 'invoice_id'));
+                $context = SN_Payment_Transactions::trace_context(array_map(static fn($r)=>(int)($r['original_invoice_id']??$r['invoice_id']),$rows));
                 foreach ($rows as &$row) {
-                    $row = array_merge($row, SN_Payment_Transactions::trace_reference($row, $context[(int)($row['invoice_id'] ?? 0)] ?? []));
+                    $original_id=(int)($row['original_invoice_id']??$row['invoice_id']??0);
+                    $trace=$row;$trace['invoice_id']=$original_id;
+                    if(isset($row['original_invoice_id'])){global $wpdb;$trace['invoice_code']=(string)$wpdb->get_var($wpdb->prepare("SELECT invoice_code FROM {$wpdb->prefix}sn_invoices WHERE id=%d",$original_id));}
+                    $row = array_merge($row, SN_Payment_Transactions::trace_reference($trace, $context[$original_id] ?? []));
+                    if(($row['event_kind']??'')==='stage_approval'){$row['transaction_code']=$row['event_key'];$row['record_reference']=$row['event_key'];$row['record_type_label']='تأیید اداری مرحله؛ تراکنش بانکی نیست';}
                 }
                 unset($row);
                 return $rows;
@@ -35993,12 +36075,15 @@ class SN_Plugin
 					'after_sales' => ['case_code' => 'پرونده', 'invoice_code' => 'فاکتور', 'case_status' => 'وضعیت', 'priority' => 'اولویت', 'updated_at' => 'بروزرسانی'],
 					'mis_summary' => ['batch_code' => 'پرونده', 'title' => 'عنوان', 'import_status' => 'وضعیت', 'total_rows' => 'ردیف‌ها', 'valid_rows' => 'معتبر'],
 				];
+                if(in_array($type,['payments','successful_payments'],true) && SN_Invoice_Merge::installed())$map[$type]+= ['event_kind'=>'نوع رویداد مالی','event_key'=>'شناسه اصلی رویداد','original_invoice_id'=>'شناسه فاکتور اصلی سابقه','original_seller_id'=>'شناسه فروشنده اصلی سابقه'];
 				return $map[$type] ?? [];
 			}
 
 			private function sn_export_report_rows(string $type, array $filters, int $limit): array
 			{
 				global $wpdb;
+                $merge_invoice_source=SN_Invoice_Merge::invoice_source($wpdb);
+                $merge_payment_source=SN_Invoice_Merge::payment_source($wpdb);
 				$limit = max(1, min(5000, $limit));
 				if ($type === 'successful_payments') {
 					$rows = $this->sn_successful_payment_report_rows($filters, $limit, 0);
@@ -36024,17 +36109,18 @@ class SN_Plugin
 					[$date, $date_args] = $this->sn_report_date_sql('i.created_at', $filters);
 					$status = $filters['status'] !== '' ? ' AND i.status=%s' : '';
 					$status_args = $filters['status'] !== '' ? [$filters['status']] : [];
-					$rows = $wpdb->get_results($wpdb->prepare("SELECT i.id,i.id invoice_id,0 payment_id,i.current_payment_stage stage_no,i.invoice_code,i.customer_name,i.customer_phone,i.status,COALESCE(i.final_total,i.product_price,0) amount,u.display_name seller,i.created_at FROM {$wpdb->prefix}sn_invoices i LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id WHERE 1=1 {$scope} {$date} {$status} ORDER BY i.id DESC LIMIT %d", ...array_merge($scope_args, $date_args, $status_args, [$limit])), ARRAY_A) ?: [];
+					$rows = $wpdb->get_results($wpdb->prepare("SELECT i.id,i.id invoice_id,0 payment_id,i.current_payment_stage stage_no,i.invoice_code,i.customer_name,i.customer_phone,i.status,COALESCE(i.final_total,i.product_price,0) amount,u.display_name seller,i.created_at FROM {$merge_invoice_source} i LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id WHERE 1=1 {$scope} {$date} {$status} ORDER BY i.id DESC LIMIT %d", ...array_merge($scope_args, $date_args, $status_args, [$limit])), ARRAY_A) ?: [];
 					foreach ($rows as &$row) { $row['customer_phone'] = $this->sn_mask_phone((string) $row['customer_phone']); }
 					return $this->sn_payment_trace_export_rows($rows);
 				}
 				if ($type === 'payments' && $this->sn_table_exists_quiet($wpdb->prefix . 'sn_payments')) {
-					[$scope, $scope_args] = $this->sn_report_seller_sql('i.seller_id', $filters);
+					[$scope, $scope_args] = $this->sn_report_seller_sql(SN_Invoice_Merge::installed()?'p.original_seller_id':'i.seller_id', $filters);
                     [$date, $date_args] = $this->sn_report_date_sql('p.created_at', $filters);
                     $search = ''; $search_args = []; $q = trim((string)($filters['q'] ?? ''));
                     if (preg_match('/^PAY-([1-9][0-9]*)$/D', $q, $match)) { $search = ' AND p.id=%d'; $search_args[] = (int)$match[1]; }
                     elseif ($q !== '') { $search = ' AND i.invoice_code LIKE %s'; $search_args[] = '%'.$wpdb->esc_like($q).'%'; }
-                    $rows = $wpdb->get_results($wpdb->prepare("SELECT p.id payment_id,p.invoice_id,p.payment_stage_no stage_no,i.invoice_code,p.amount,p.status,p.pay_method,p.created_at FROM {$wpdb->prefix}sn_payments p LEFT JOIN {$wpdb->prefix}sn_invoices i ON i.id=p.invoice_id WHERE 1=1 {$scope} {$date} {$search} ORDER BY p.id DESC LIMIT %d", ...array_merge($scope_args, $date_args, $search_args, [$limit])), ARRAY_A) ?: [];
+                    $merge_export_fields=SN_Invoice_Merge::installed()?',p.original_invoice_id,p.event_kind,p.event_key,p.original_seller_id':'';
+                    $rows = $wpdb->get_results($wpdb->prepare("SELECT p.id payment_id,p.invoice_id,p.payment_stage_no stage_no,i.invoice_code,p.amount,p.status,p.pay_method,p.created_at {$merge_export_fields} FROM {$merge_payment_source} p LEFT JOIN {$merge_invoice_source} i ON i.id=p.invoice_id WHERE 1=1 {$scope} {$date} {$search} ORDER BY p.id DESC LIMIT %d", ...array_merge($scope_args, $date_args, $search_args, [$limit])), ARRAY_A) ?: [];
                     return $this->sn_payment_trace_export_rows($rows);
 				}
 				if ($type === 'wallet' && $this->sn_table_exists_quiet($wpdb->prefix . 'sn_wallets')) {
@@ -36278,6 +36364,16 @@ class SN_Plugin
 			}
 
 			private function sn_add_wallet_transaction(int $user_id, string $wallet_type, float $amount, string $direction, string $type, string $description = '', ?int $invoice_id = null, ?int $lead_id = null, array $meta = []): bool
+            {
+                if(!$invoice_id || !SN_Invoice_Merge::installed())return $this->sn_add_wallet_transaction_unlocked($user_id,$wallet_type,$amount,$direction,$type,$description,$invoice_id,$lead_id,$meta);
+                global $wpdb;$name=SN_Invoice_Merge::writer_lock_name($invoice_id);
+                if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,5)',$name))!==1)return false;
+                try{if(SN_Invoice_Merge::group($invoice_id,true))return false;
+                    return $this->sn_add_wallet_transaction_unlocked($user_id,$wallet_type,$amount,$direction,$type,$description,$invoice_id,$lead_id,$meta);
+                }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$name));}
+            }
+
+            private function sn_add_wallet_transaction_unlocked(int $user_id, string $wallet_type, float $amount, string $direction, string $type, string $description = '', ?int $invoice_id = null, ?int $lead_id = null, array $meta = []): bool
 			{
 				if ($user_id <= 0 || $amount <= 0) {
 					return false;
@@ -36545,6 +36641,7 @@ class SN_Plugin
 
 			private function sn_credit_wallet_for_invoice(int $invoice_id, $invoice, bool $force = false): void
 			{
+                if (SN_Invoice_Merge::group($invoice_id)) { return; }
                 if (SN_Subscription_Plus::instance()->handles_invoice($invoice_id)) { return; }
 				if ( class_exists( 'SN_Purpose_Commission' ) && SN_Purpose_Commission::is_matrix_engine_enabled() ) {
 					return;
@@ -37517,6 +37614,7 @@ class SN_Plugin
 				global $wpdb;
 
 				$invoice_table = $wpdb->prefix . 'sn_invoices';
+                $merge_invoice_source=SN_Invoice_Merge::invoice_source($wpdb);
 				$payment_table = $wpdb->prefix . 'sn_payments';
 				$hr_table = $wpdb->prefix . 'sn_hr_profiles';
 				$invoice_cols = $this->sn_table_columns($invoice_table);
@@ -37620,7 +37718,7 @@ class SN_Plugin
 					$join .= " LEFT JOIN {$hr_table} hp ON hp.user_id=i.seller_id AND hp.is_active=1";
 					$seller_expr = "COALESCE(NULLIF(hp.hr_display_name,''), u.display_name, CONCAT('#', i.seller_id))";
 				}
-				$count_sql = "SELECT COUNT(DISTINCT i.id) invoice_count, COALESCE(SUM(COALESCE(i.final_total,i.product_price,0)),0) invoice_amount FROM {$invoice_table} i {$join} WHERE {$where}";
+				$count_sql = "SELECT COUNT(DISTINCT i.id) invoice_count, COALESCE(SUM(COALESCE(i.final_total,i.product_price,0)),0) invoice_amount FROM {$merge_invoice_source} i {$join} WHERE {$where}";
 				$filtered_totals = $wpdb->get_row($where_args ? $wpdb->prepare($count_sql, ...$where_args) : $count_sql, ARRAY_A);
 				$total = (int) ($filtered_totals['invoice_count'] ?? 0);
 				$sum = (float) ($filtered_totals['invoice_amount'] ?? 0);
@@ -37658,7 +37756,7 @@ class SN_Plugin
 				} else {
 					$payment_select = ", '' latest_uploaded_by_type, 0 latest_uploaded_by_user_id, 0 latest_payment_amount, '' latest_payment_status, '' latest_payment_method, '' latest_payment_source, 1 latest_payment_stage_no, '' latest_payment_ref_id, '' latest_payment_created_at";
 				}
-				$select = "SELECT i.*, ({$finance_bucket}) AS finance_bucket, {$seller_expr} seller_name {$payment_select} FROM {$invoice_table} i {$join} WHERE {$where} ORDER BY {$order} LIMIT %d OFFSET %d";
+				$select = "SELECT i.*, ({$finance_bucket}) AS finance_bucket, {$seller_expr} seller_name {$payment_select} FROM {$merge_invoice_source} i {$join} WHERE {$where} ORDER BY {$order} LIMIT %d OFFSET %d";
 				$query_args = array_merge($where_args, [$limit, $offset]);
 				$rows = $wpdb->get_results($wpdb->prepare($select, ...$query_args), ARRAY_A) ?: [];
 
@@ -37682,7 +37780,8 @@ class SN_Plugin
 				$references = class_exists('SN_Dot_Flow') ? SN_Dot_Flow::instance()->conversion_invoice_references($finance_invoice_ids) : [];
 				$stage_histories = SN_Payment_Transactions::stage_history($rows ?: []);
 				foreach ($rows as &$r) {
-					$r['stage_history'] = $stage_histories[(int)$r['id']] ?? ['available'=>false,'stages'=>[]];
+					$r['merge']=SN_Invoice_Merge::group_annotation((int)$r['id']);
+                    $r['stage_history'] = $stage_histories[(int)$r['id']] ?? ['available'=>false,'stages'=>[]];
 					$reference = $references[(int)$r['id']] ?? [];
 					$r['display_invoice_code'] = (string)($reference['invoice_code'] ?? $r['invoice_code']);
 					$r['display_stage_no'] = (int)($reference['stage_no'] ?? 0);
@@ -37797,7 +37896,7 @@ class SN_Plugin
 
 				$tab_counts = array_fill_keys(['needs_review','manual_deposit','receipt_uploaded','online_paid','approved','rejected'], 0);
 				$bucket_amounts = []; $returned_count = 0;
-				$count_rows = $wpdb->get_results("SELECT ({$finance_bucket}) AS finance_bucket, COUNT(*) AS invoice_count, COALESCE(SUM(COALESCE(i.final_total,i.product_price,0)),0) invoice_amount, SUM(CASE WHEN {$returned} THEN 1 ELSE 0 END) returned_count FROM {$invoice_table} i {$finance_ledger_join} GROUP BY finance_bucket", ARRAY_A) ?: [];
+				$count_rows = $wpdb->get_results("SELECT ({$finance_bucket}) AS finance_bucket, COUNT(*) AS invoice_count, COALESCE(SUM(COALESCE(i.final_total,i.product_price,0)),0) invoice_amount, SUM(CASE WHEN {$returned} THEN 1 ELSE 0 END) returned_count FROM {$merge_invoice_source} i {$finance_ledger_join} GROUP BY finance_bucket", ARRAY_A) ?: [];
 				foreach ($count_rows as $count_row) {
 					$key = (string) ($count_row['finance_bucket'] ?? '');
 					if (array_key_exists($key, $tab_counts)) { $tab_counts[$key] = (int) $count_row['invoice_count']; }
@@ -37873,6 +37972,13 @@ class SN_Plugin
 				if(!$can_assign)$blocked['assign']='تعیین مسئول در اختیار مالک فعلی ارجاع است و فقط در وضعیت نیاز به تعیین مسئول انجام می‌شود.';
 				if(($next==='manual_payment'&&!$can_manual)||($next==='assignment'&&!$can_assign)||($next==='stage'&&!$can_stage))$next='history';
 				if($state==='pending_review'&&$can_manual){$next='manual_payment';$description.=' بخشی از ظرفیت مرحله هنوز قابل ثبت است.';}
+                $merge=SN_Invoice_Merge::group_annotation($id);
+                if($merge){
+                    $state=$merge['is_source']?'merged_source':'canonical_merge';$description=$merge['notice'];$next='history';
+                    foreach(['assign','issue_stage','copy_link','resend_link','check_gateway','switch_to_manual'] as $action){$allowed[$action]=false;$blocked[$action]=$description;}
+                    if(SN_Invoice_Merge::mutation_error($id,(int)$totals['stage_no'])!==''){$allowed['register_payment']=false;$blocked['register_payment']=$description;}
+                    $can_stage=false;$can_assign=false;
+                }
 				$responsible_id=$owner_id ?: (int)(($invoice->current_stage_issued_by_user_id??0)?:($invoice->issued_by_user_id??0)?:$invoice->seller_id);
 				$responsible_user=get_userdata($responsible_id);
 				$responsible=['user_id'=>$responsible_id,'name'=>$responsible_user?(string)$responsible_user->display_name:'مسئول فاکتور','role'=>$this->sn_hr_position_for_user($responsible_id)];
@@ -37880,7 +37986,8 @@ class SN_Plugin
 
 				$references = class_exists('SN_Dot_Flow') ? SN_Dot_Flow::instance()->conversion_invoice_references([$id]) : [];
 				wp_send_json(['success'=>true,'data'=>[
-					'invoice'=>['id'=>$id,'code'=>(string)$invoice->invoice_code,'display_code'=>(string)($references[$id]['invoice_code'] ?? $invoice->invoice_code),'status'=>(string)$invoice->status],
+					'merge'=>$merge,
+                    'invoice'=>['id'=>$id,'code'=>(string)$invoice->invoice_code,'display_code'=>(string)($references[$id]['invoice_code'] ?? $invoice->invoice_code),'status'=>(string)$invoice->status],
 					'finance'=>['total'=>(float)$totals['total'],'approved'=>(float)$totals['paid'],'remaining'=>$remaining,'active_due'=>$due,'pending'=>$pending,'available_to_register'=>$can_manual?$available:0,'stage_no'=>(int)$totals['stage_no'],'stage_invoice_code'=>$stage ? (string)$invoice->invoice_code.'/'.(int)$totals['stage_no'] : '','stage_status'=>(string)($stage->status??''),'stage_paid'=>in_array((string)($stage->status??''),['paid','approved'],true),'stage_amount'=>(float)($stage->requested_amount??0)],
 					'referral'=>['status'=>$ref_status,'owner_id'=>$owner_id,'responsible_name'=>$owner_label],
 					'workflow'=>['status'=>(string)$totals['workflow_status'],'state'=>$state,'recommended_action'=>$next,'description'=>$description],
@@ -37913,6 +38020,12 @@ class SN_Plugin
 				$payment_table = $wpdb->prefix . 'sn_payments';
 				$stages = $this->sn_table_exists_quiet($stage_table) ? ($wpdb->get_results($wpdb->prepare("SELECT * FROM {$stage_table} WHERE invoice_id=%d ORDER BY stage_no ASC,id ASC", $invoice_id), ARRAY_A) ?: []) : [];
 				$payments = $this->sn_table_exists_quiet($payment_table) ? ($wpdb->get_results($wpdb->prepare("SELECT * FROM {$payment_table} WHERE invoice_id=%d ORDER BY payment_stage_no ASC,id ASC", $invoice_id), ARRAY_A) ?: []) : [];
+                $merge_authorize=fn($r)=>$this->sn_can_view_finance() || $this->sn_can_resend_invoice_sms($r);
+                $merge=SN_Invoice_Merge::group_annotation($invoice_id);
+                if($merge){
+                    $stages=SN_Invoice_Merge::original_history($invoice,$merge_authorize,'sn_invoice_payment_stages');
+                    $payments=SN_Invoice_Merge::original_history($invoice,$merge_authorize,'sn_payments');
+                }
 				$user_ids = [];
 				foreach ($stages as $stage) { foreach (['issued_by_user_id','approved_by_user_id'] as $field) { $uid = absint($stage[$field] ?? 0); if ($uid) { $user_ids[] = $uid; } } }
 				foreach ($payments as $payment) { $uid = absint($payment['uploaded_by_user_id'] ?? 0); if ($uid) { $user_ids[] = $uid; } }
@@ -37930,7 +38043,8 @@ class SN_Plugin
 					$status = sanitize_key((string) ($stage['status'] ?? 'pending'));
 					$type = sanitize_key((string) ($stage['stage_type'] ?? 'partial'));
 					$stage_rows[] = [
-						'stage_no'=>(int)($stage['stage_no'] ?? 0),
+						'original_invoice_id'=>(int)($stage['original_invoice_id']??$invoice_id),'original_invoice_code'=>(string)($stage['original_invoice_code']??$invoice->invoice_code),
+                        'stage_no'=>(int)($stage['stage_no'] ?? 0),
 						'stage_type'=>$type,
 						'stage_type_label'=>$stage_type_labels[$type] ?? ($type ?: '—'),
                         'receipt_urls'=>SN_Helpers::receipt_urls($stage),
@@ -37953,7 +38067,8 @@ class SN_Plugin
 				foreach ($payments as $payment) {
 					$status = sanitize_key((string)($payment['status'] ?? 'pending'));
 					$payment_rows[] = [
-						'id'=>(int)($payment['id'] ?? 0),
+						'original_invoice_id'=>(int)($payment['original_invoice_id']??$invoice_id),'original_invoice_code'=>(string)($payment['original_invoice_code']??$invoice->invoice_code),
+                        'id'=>(int)($payment['id'] ?? 0),
 						'stage_no'=>(int)($payment['payment_stage_no'] ?? 1),
 						'amount'=>(float)($payment['amount'] ?? 0),
 						'amount_fmt'=>SN_Helpers::format_price((float)($payment['amount'] ?? 0)),
@@ -37969,13 +38084,15 @@ class SN_Plugin
 				$activity_rows=[]; $activity_table=$wpdb->prefix.'sn_activity_logs';
 				if ($this->sn_table_exists_quiet($activity_table)) {
 					$raw_activity=$wpdb->get_results($wpdb->prepare("SELECT a.*,u.display_name,u.user_login FROM {$activity_table} a LEFT JOIN {$wpdb->users} u ON u.ID=a.user_id WHERE a.invoice_id=%d AND a.action IN ('payment_rejected','seller_resend_to_financial','invoice_recontact_requested','customer_payment_submitted','seller_payment_submitted','supervisor_payment_submitted','converter_payment_submitted','gateway_request_closed','finance_stage_reconciled','financial_approval_reopened','invoice_payment_completed','invoice_partial_payment_approved','invoice_payment_stage_issued','invoice_payment_assigned','invoice_payment_sent_to_supervisor','invoice_pre_payment_edited','subscription_plus_pre_payment_edited') ORDER BY a.id DESC LIMIT 100",$invoice_id),ARRAY_A) ?: [];
+                    if($merge)$raw_activity=SN_Invoice_Merge::original_history($invoice,$merge_authorize,'sn_activity_logs');
 					$activity_labels=['payment_rejected'=>'رد توسط مالی','seller_resend_to_financial'=>'اصلاح و ارسال مجدد برای مالی','invoice_recontact_requested'=>'ارتباط مجدد با کارشناس','customer_payment_submitted'=>'ثبت اطلاعات واریزی مشتری','seller_payment_submitted'=>'ثبت واریز فروشنده','supervisor_payment_submitted'=>'ثبت فیش سرپرست','converter_payment_submitted'=>'ثبت فیش تبدیل‌کننده','gateway_request_closed'=>'تعیین تکلیف درخواست درگاه','finance_stage_reconciled'=>'هماهنگ‌سازی مرحله مالی','financial_approval_reopened'=>'بازگشت تایید مالی به بررسی','invoice_payment_completed'=>'تایید و تکمیل واریزی','invoice_partial_payment_approved'=>'تایید پیش‌پرداخت','invoice_payment_stage_issued'=>'صدور مرحله پرداخت','invoice_payment_assigned'=>'تعیین مسئول پرداخت','invoice_payment_sent_to_supervisor'=>'ارجاع به سرپرست','invoice_pre_payment_edited'=>'ویرایش پیش‌فاکتور','subscription_plus_pre_payment_edited'=>'ویرایش اشتراک+ پیش از پرداخت'];
-					foreach ($raw_activity as $a) { $ctx=json_decode((string)($a['context'] ?? ''),true); $ctx=is_array($ctx)?$ctx:[]; $note=isset($ctx['reason'])?(string)$ctx['reason']:(isset($ctx['note'])?(string)$ctx['note']:(string)($a['description'] ?? '')); $activity_rows[]=['action'=>(string)$a['action'],'label'=>$activity_labels[(string)$a['action']] ?? (string)$a['action'],'note'=>sanitize_textarea_field($note),'description'=>sanitize_textarea_field((string)($a['description'] ?? '')),'actor_name'=>(string)(($a['display_name'] ?? '') ?: ($a['user_login'] ?? '') ?: 'سیستم / مشتری'),'created_at_jalali'=>$jalali_datetime($a['created_at'] ?? '')]; }
+					foreach ($raw_activity as $a) { $ctx=json_decode((string)($a['context'] ?? ''),true); $ctx=is_array($ctx)?$ctx:[]; $note=isset($ctx['reason'])?(string)$ctx['reason']:(isset($ctx['note'])?(string)$ctx['note']:(string)($a['description'] ?? '')); $activity_rows[]=['original_invoice_id'=>(int)($a['original_invoice_id']??$invoice_id),'original_invoice_code'=>(string)($a['original_invoice_code']??$invoice->invoice_code),'action'=>(string)$a['action'],'label'=>$activity_labels[(string)$a['action']] ?? (string)$a['action'],'note'=>sanitize_textarea_field($note),'description'=>sanitize_textarea_field((string)($a['description'] ?? '')),'actor_name'=>(string)(($a['display_name'] ?? '') ?: ($a['user_login'] ?? '') ?: 'سیستم / مشتری'),'created_at_jalali'=>$jalali_datetime($a['created_at'] ?? '')]; }
 				}
 
 				SN_Helpers::send_json(true, '', [
-					'transactions'=>SN_Payment_Transactions::rows($invoice),
-                    'transaction_summary'=>SN_Payment_Transactions::summary(SN_Payment_Transactions::rows($invoice),(int)$totals['stage_no'],(float)$totals['due']),
+					'merge'=>$merge,
+                    'transactions'=>SN_Payment_Transactions::rows($invoice,true,$merge_authorize),
+                    'transaction_summary'=>SN_Payment_Transactions::summary(SN_Payment_Transactions::rows($invoice,true,$merge_authorize),(int)$totals['stage_no'],(float)$totals['due']),
                     'invoice'=>[
 						'id'=>(int)$invoice->id,
 						'invoice_code'=>(string)$invoice->invoice_code,
@@ -38358,6 +38475,7 @@ class SN_Plugin
 			{
 				global $wpdb;
 				$table = $wpdb->prefix . 'sn_invoices';
+                $merge_invoice_source=SN_Invoice_Merge::invoice_source($wpdb);
 				if (! $this->sn_table_exists_quiet($table)) { return []; }
 				$limit = max(1, min(5000, $limit));
 				$seller_ids = $this->sn_scope_seller_ids_for_panel($actor_id, $context);
@@ -38393,7 +38511,7 @@ class SN_Plugin
 				if (! empty($filters['q'])) { $like = '%' . $wpdb->esc_like((string) $filters['q']) . '%'; $where[] = '(i.invoice_code LIKE %s OR i.customer_name LIKE %s OR i.customer_phone LIKE %s)'; $args = array_merge($args, [$like,$like,$like]); }
 				$approved_condition = $this->sn_commission_paid_approved_invoice_condition('i');
 				$sql = "SELECT i.*, COALESCE(NULLIF(hp.hr_display_name,''), u.display_name) seller_name, {$approved_condition} AS sn_is_approved
-					FROM {$table} i
+					FROM {$merge_invoice_source} i
 					LEFT JOIN {$wpdb->users} u ON u.ID=i.seller_id
 					LEFT JOIN {$wpdb->prefix}sn_hr_profiles hp ON hp.user_id=i.seller_id AND hp.is_active=1
 					WHERE " . implode(' AND ', $where) . "

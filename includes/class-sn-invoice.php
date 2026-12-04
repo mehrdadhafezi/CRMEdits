@@ -63,6 +63,10 @@ class SN_Invoice {
 
 	/** ایجاد درخواست پرداخت برای درگاه فعال؛ درخواست pending همان مرحله تا ۳۰ دقیقه دوباره استفاده می‌شود. */
 	public function request_payment( int $invoice_id, float $amount, string $description, string $mobile, string $callback_url, string $order_id = '', int $payment_stage_no = 1, ?callable $revalidate = null ): array {
+        $call=fn()=>$this->request_payment_unlocked($invoice_id,$amount,$description,$mobile,$callback_url,$order_id,$payment_stage_no,$revalidate);
+        return class_exists('SN_Invoice_Merge') ? SN_Invoice_Merge::guarded_request($invoice_id,$payment_stage_no,$call,$amount) : $call();
+    }
+    private function request_payment_unlocked( int $invoice_id, float $amount, string $description, string $mobile, string $callback_url, string $order_id = '', int $payment_stage_no = 1, ?callable $revalidate = null ): array {
 		global $wpdb;
 		$payment_stage_no = max( 1, $payment_stage_no );
 		$lock_name = self::stage_lock_name($invoice_id,$payment_stage_no);
@@ -143,6 +147,10 @@ class SN_Invoice {
 
 	/** ایجاد درخواست پرداخت زرین‌پال - برگرداندن URL */
 	public function zarinpal_request( int $invoice_id, float $amount, string $description, string $mobile, string $callback_url, int $payment_stage_no = 1 ): array {
+        $call=fn()=>$this->zarinpal_request_unlocked($invoice_id,$amount,$description,$mobile,$callback_url,$payment_stage_no);
+        return class_exists('SN_Invoice_Merge') ? SN_Invoice_Merge::guarded_request($invoice_id,$payment_stage_no,$call,$amount) : $call();
+    }
+    private function zarinpal_request_unlocked( int $invoice_id, float $amount, string $description, string $mobile, string $callback_url, int $payment_stage_no = 1 ): array {
 		if ( $this->zarinpal_merchant_id === '' ) {
 			return [ 'error' => 'Merchant ID زرین‌پال تنظیم نشده است' ];
 		}
@@ -251,6 +259,10 @@ class SN_Invoice {
 
 	/** ایجاد درخواست پرداخت زیبال - مبلغ ورودی تومان است و برای زیبال به ریال تبدیل می‌شود. */
 	public function zibal_request( int $invoice_id, float $amount, string $description, string $mobile, string $callback_url, string $order_id = '', int $payment_stage_no = 1 ): array {
+        $call=fn()=>$this->zibal_request_unlocked($invoice_id,$amount,$description,$mobile,$callback_url,$order_id,$payment_stage_no);
+        return class_exists('SN_Invoice_Merge') ? SN_Invoice_Merge::guarded_request($invoice_id,$payment_stage_no,$call,$amount) : $call();
+    }
+    private function zibal_request_unlocked( int $invoice_id, float $amount, string $description, string $mobile, string $callback_url, string $order_id = '', int $payment_stage_no = 1 ): array {
 		$merchant = $this->zibal_test_mode ? 'zibal' : trim( $this->zibal_merchant );
 		if ( $merchant === '' ) {
 			return [ 'error' => 'Merchant زیبال تنظیم نشده است' ];
@@ -368,6 +380,10 @@ class SN_Invoice {
 
 	/** ایجاد درخواست پرداخت آسان پرداخت - مبلغ ورودی تومان است و طبق مستند آسان پرداخت به ریال ارسال می‌شود. */
 	public function asanpardakht_request( int $invoice_id, float $amount, string $description, string $mobile, string $callback_url, string $order_id = '', int $payment_stage_no = 1 ): array {
+        $call=fn()=>$this->asanpardakht_request_unlocked($invoice_id,$amount,$description,$mobile,$callback_url,$order_id,$payment_stage_no);
+        return class_exists('SN_Invoice_Merge') ? SN_Invoice_Merge::guarded_request($invoice_id,$payment_stage_no,$call,$amount) : $call();
+    }
+    private function asanpardakht_request_unlocked( int $invoice_id, float $amount, string $description, string $mobile, string $callback_url, string $order_id = '', int $payment_stage_no = 1 ): array {
 		$ready = $this->asanpardakht_requirements_ok();
 		if ( $ready !== true ) {
 			return [ 'error' => $ready ];

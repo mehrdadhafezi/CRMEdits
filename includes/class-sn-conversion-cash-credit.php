@@ -304,6 +304,7 @@ final class SN_Conversion_Cash_Credit {
      * routines. Case access has already been checked by that same panel.
      */
     public function issue(object $case, string $choice, string $revision, int $actor_id, callable $identifiers, bool $confirmed_retry = false, string $payment_mode = 'full', float $deposit = 0.0) {
+        if(class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::case_is_merged((int)$case->id))return new WP_Error('merged_purchase','خرید ادغام شده است؛ درخواست روی جریان منبع مجاز نیست.');
         global $wpdb;
         $plus = SN_Subscription_Plus::instance();
         $case_id = (int) $case->id;
@@ -483,6 +484,7 @@ final class SN_Conversion_Cash_Credit {
         }
         try {
             $sale = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $this->table() . ' WHERE id=%d', $sale_id));
+            if($sale && class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group((int)$sale->source_invoice_id))return false;
             if (!$sale || !$sale->cash_conversion_case_id) { return false; }
             $case_id = (int) $sale->cash_conversion_case_id;
             $product_id = (int) $sale->product_id;

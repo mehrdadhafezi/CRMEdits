@@ -88,6 +88,7 @@ final class SN_Report_Executive {
 	private function source( string $type, array $f ): array {
 		$p = $this->db->prefix; $users = $this->db->users;
 		$invoice = "{$p}sn_invoices"; $where = [ '1=1' ]; $args = [];
+		if(class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed())$invoice=SN_Invoice_Merge::invoice_source($this->db);
 		$state = in_array( $type, [ 'finance_pending', 'finance_rejected' ], true );
 		if ( in_array( $type, [ 'invoices_register', 'customer_profiles', 'customer_invoice_details' ], true ) ) {
 			$this->scope( 'i.seller_id', $this->seller_ids, $f, $where, $args );
@@ -144,7 +145,7 @@ final class SN_Report_Executive {
 			}
 			return [ $sql, $args, '' ];
 		}
-		if ( $this->invoice_has_issuer === null ) { $this->invoice_has_issuer = (bool) $this->db->get_var( $this->db->prepare( "SHOW COLUMNS FROM {$invoice} LIKE %s", 'issued_by_user_id' ) ); }
+		if ( $this->invoice_has_issuer === null ) { $this->invoice_has_issuer = (bool) $this->db->get_var( $this->db->prepare( "SHOW COLUMNS FROM {$p}sn_invoices LIKE %s", 'issued_by_user_id' ) ); }
 		$issuer_id = $this->invoice_has_issuer ? 'COALESCE(NULLIF(i.issued_by_user_id,0),i.seller_id)' : 'i.seller_id';
 		$status_expr = $state && ( $f['mode'] === 'asof' || $f['date_from'] || $f['date_to'] ) ? 'e.state' : 'i.status';
 		$cols = "i.id,i.invoice_code,i.customer_name,i.customer_phone,i.seller_id,
@@ -152,6 +153,8 @@ final class SN_Report_Executive {
 		 COALESCE(u.display_name,CONCAT('#',i.seller_id)) seller_name,
 		 COALESCE(i.final_total,i.product_price,0) amount,{$status_expr} status";
 		if ( $state && $f['mode'] === 'asof' ) {
+			// State-event audit retains the original invoice identities at the historical instant.
+			$invoice="{$p}sn_invoices";
 			$baseline = (string) get_option( 'sn_report_state_baseline_at', '' );
 			$at = $this->timestamp( $f['asof_date'], $f['asof_time'] ?: '23:59' );
 			if ( $at !== '' ) { $at = ( new DateTimeImmutable( $at ) )->modify( '+59 seconds' )->format( 'Y-m-d H:i:s' ); }
@@ -184,6 +187,15 @@ final class SN_Report_Executive {
 			if ( ! $state ) { $this->dates( $date, $f, $where, $args ); }
 			return [ "SELECT {$cols},{$date} event_at FROM {$invoice} i LEFT JOIN {$users} u ON u.ID=i.seller_id LEFT JOIN {$users} issuer ON issuer.ID={$issuer_id} WHERE " . implode( ' AND ', $where ), $args, '' ];
 		}
+        if(class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed() && in_array($type,['card_sales','online_sales'],true)){
+            $payments=SN_Invoice_Merge::payment_source($this->db);$card=$type==='card_sales';
+            $where[]="p.status IN ('approved','paid')";$where[]=$card?"p.pay_method IN ('card','card_to_card','receipt')":"p.pay_method IN ('online','gateway','zibal','zarinpal','asanpardakht')";
+            $this->scope('p.original_seller_id',$this->seller_ids,$f,$where,$args);$this->dates('p.updated_at',$f,$where,$args);
+            return ["SELECT i.id,i.invoice_code,MAX(i.customer_name) customer_name,MAX(i.customer_phone) customer_phone,p.original_seller_id seller_id,
+                MAX(COALESCE(u.display_name,CONCAT('#',p.original_seller_id))) seller_name,MAX(issuer.display_name) issuer_name,SUM(p.amount) amount,MAX(i.status) status,MAX(p.updated_at) event_at
+                FROM {$payments} p INNER JOIN {$invoice} i ON i.id=p.invoice_id LEFT JOIN {$users} u ON u.ID=p.original_seller_id
+                LEFT JOIN {$users} issuer ON issuer.ID={$issuer_id} WHERE ".implode(' AND ',$where).' GROUP BY i.id,i.invoice_code,p.original_seller_id',$args,''];
+        }
 		if ( ! $this->table_exists( 'sn_invoice_payment_stages' ) ) { return [ '', [], 'جدول مرحله‌های پرداخت موجود نیست.' ]; }
 		$card = $type === 'card_sales';
 		$where[] = $card ? "s.pay_method='card' AND s.status='approved' AND s.approved_at IS NOT NULL" : "s.pay_method='online' AND s.status IN ('paid','approved') AND s.paid_at IS NOT NULL";
@@ -211,16 +223,26 @@ final class SN_Report_Executive {
 		if ( empty( $filters['date_error'] ) && $filters['mode'] === 'asof' && $filters['asof_date'] === '' ) { $result['available'] = false; $result['note'] = 'برای وضعیت در لحظه، تاریخ مشخص کنید.'; return $result; }
 		if ( $error ) { return $result; }
 		$base = $this->prepared( $source, $args );
-		$stats = $this->db->get_row( "SELECT COUNT(*) total,COALESCE(SUM(q.amount),0) amount FROM ({$base}) q", ARRAY_A );
+        $count=(class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed() && in_array($type,['card_sales','online_sales'],true))?'COUNT(DISTINCT q.id)':'COUNT(*)';
+		$stats = $this->db->get_row( "SELECT {$count} total,COALESCE(SUM(q.amount),0) amount FROM ({$base}) q", ARRAY_A );
 		if ( $this->db->last_error ) { $result['available'] = false; $result['note'] = 'پرس‌وجوی گزارش در این نصب اجرا نشد؛ ساختار جدول‌ها باید بررسی شود.'; return $result; }
 		$result['total'] = (int) ( $stats['total'] ?? 0 );
 		$result['amount'] = in_array( $type, [ 'mis_assignments', 'finance_pending', 'finance_rejected' ], true ) ? null : (string) ( $stats['amount'] ?? '0' );
 		if ( $size > 1 ) {
-			$result['rows'] = $this->db->get_results( $this->db->prepare( "SELECT * FROM ({$base}) q ORDER BY q.event_at DESC,q.id DESC LIMIT %d OFFSET %d", $size, ( $page - 1 ) * $size ), ARRAY_A ) ?: [];
+            $display=$base;
+            if($count==='COUNT(DISTINCT q.id)'){
+                // One purchase per page row; the original attribution relation remains the breakdown source.
+                $display="SELECT x.id,MAX(x.invoice_code) invoice_code,MAX(x.customer_name) customer_name,MAX(x.customer_phone) customer_phone,
+                    CASE WHEN COUNT(DISTINCT x.seller_id)=1 THEN MAX(x.seller_id) ELSE 0 END seller_id,
+                    GROUP_CONCAT(DISTINCT x.seller_id ORDER BY x.seller_id) original_seller_ids,
+                    GROUP_CONCAT(DISTINCT x.seller_name ORDER BY x.seller_name SEPARATOR '، ') seller_name,
+                    MAX(x.issuer_name) issuer_name,SUM(x.amount) amount,MAX(x.status) status,MAX(x.event_at) event_at FROM ({$base}) x GROUP BY x.id";
+            }
+			$result['rows'] = $this->db->get_results( $this->db->prepare( "SELECT * FROM ({$display}) q ORDER BY q.event_at DESC,q.id DESC LIMIT %d OFFSET %d", $size, ( $page - 1 ) * $size ), ARRAY_A ) ?: [];
 			if ( $this->db->last_error ) { $result['available'] = false; $result['note'] = 'ریز داده‌ها در این نصب قابل خواندن نیستند.'; return $result; }
 			if ( $include_breakdown && $type !== 'customer_profiles' ) {
 				$person = $type === 'mis_assignments' ? 'recipient' : ( $type === 'pre_invoices' ? 'issuer_name' : 'seller_name' );
-				$result['breakdown'] = $this->db->get_results( "SELECT q.{$person} person,COUNT(*) total,COALESCE(SUM(q.amount),0) amount FROM ({$base}) q GROUP BY q.{$person} ORDER BY total DESC", ARRAY_A ) ?: [];
+				$result['breakdown'] = $this->db->get_results( "SELECT q.{$person} person,{$count} total,COALESCE(SUM(q.amount),0) amount FROM ({$base}) q GROUP BY q.{$person} ORDER BY total DESC", ARRAY_A ) ?: [];
 				if ( $this->db->last_error ) { $result['available'] = false; $result['note'] = 'تفکیک افراد در این نصب قابل خواندن نیست.'; }
 			}
 		}

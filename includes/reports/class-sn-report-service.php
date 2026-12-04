@@ -54,11 +54,15 @@ final class SN_Report_Service {
 		$def = self::definitions()[ $type ] ?? null;
 		if ( ! $def ) { throw new InvalidArgumentException( 'Unknown report' ); }
 		$a = $def['alias']; $table = $this->db->prefix . $def['table'];
+		$merge=class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed();
+		if($merge && $def['table']==='sn_invoices')$table=SN_Invoice_Merge::invoice_source($this->db);
+		if($merge && $type==='payments')$table=SN_Invoice_Merge::payment_source($this->db);
 		$join = '';
 		if ( isset( $def['join'] ) ) { $join = " LEFT JOIN {$this->db->prefix}sn_invoices i ON i.id={$a}.invoice_id"; }
 		$where = [ '1=1' ]; $args = [];
 		if ( isset( $def['condition'] ) ) { $where[] = $def['condition']; }
 		$seller = isset( $def['join'] ) ? 'i.seller_id' : "{$a}.seller_id";
+		if($merge && $type==='payments')$seller='p.original_seller_id';
 		if ( $type === 'audit' ) {
 			$join .= " LEFT JOIN {$this->db->prefix}sn_leads l ON l.id={$a}.lead_id";
 			$seller = 'COALESCE(i.seller_id,l.seller_id)';
@@ -85,7 +89,9 @@ final class SN_Report_Service {
 	public function query( string $type, array $filters, int $page = 1, int $size = 50 ): array {
 		[ $from, $args, $def ] = $this->sql( $type, $filters );
 		$amount = $def['amount'] ? ",COALESCE(SUM({$def['amount']}),0) amount" : '';
-		$stats = $this->db->get_row( $this->prepare( "SELECT COUNT(DISTINCT {$def['alias']}.id) total{$amount}{$from}", $args ), ARRAY_A );
+        if($type==='payments' && class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed())$amount=",COALESCE(SUM(CASE WHEN p.is_merged_event=0 OR p.status IN ('approved','paid') THEN p.amount ELSE 0 END),0) amount";
+		$identity=($type==='payments' && class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed())?'p.event_key':"{$def['alias']}.id";
+		$stats = $this->db->get_row( $this->prepare( "SELECT COUNT(DISTINCT {$identity}) total{$amount}{$from}", $args ), ARRAY_A );
 		$page = max( 1, $page ); $size = max( 1, min( 500, $size ) );
 		$select = implode( ',', array_map( static fn( $col ) => $col === 'seller_name' ? 'u.display_name AS seller_name' : "{$def['alias']}.{$col}", array_keys( $def['columns'] ) ) );
 		$rows = $this->db->get_results( $this->prepare( "SELECT {$select}{$from} ORDER BY {$def['alias']}.id DESC LIMIT %d OFFSET %d", array_merge( $args, [ $size, ( $page - 1 ) * $size ] ) ), ARRAY_A );

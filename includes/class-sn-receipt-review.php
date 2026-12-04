@@ -202,6 +202,7 @@ final class SN_Receipt_Review {
             }
             $this->must($wpdb->query('START TRANSACTION'));
             $invoice=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d FOR UPDATE",$id));
+            if (class_exists('SN_Invoice_Merge') && ($error=SN_Invoice_Merge::mutation_error($id,$stage_no))!=='') { $this->fail($error); }
             $payment=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_payments WHERE id=%d AND invoice_id=%d FOR UPDATE",$pid,$id));
             if(!$invoice || !$payment || !$this->allowed('view',$invoice) || !self::modern($payment))$this->fail('واریز مستقل معتبر یا دسترسی جاری وجود ندارد.');
             if((int)$invoice->current_payment_stage!==$stage_no || (int)$payment->payment_stage_no!==$stage_no)$this->fail('مرحله جاری پرداخت تغییر کرده است؛ وضعیت را بازخوانی کنید.');
@@ -298,16 +299,22 @@ final class SN_Receipt_Review {
             $stage = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_invoice_payment_stages WHERE invoice_id=%d AND stage_no=%d",$id,$stage_no));
             if ($stage) { $retry_finalize = $this->ready_to_finalize($stage, self::stage_amounts($id, $stage_no)); }
         }
-        $raw=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_payments WHERE invoice_id=%d ORDER BY payment_stage_no,id",$id));
-        $rows=SN_Payment_Transactions::rows($invoice);$by=[];foreach($raw ?: [] as $r)$by[(int)$r->id]=$r;
+        $history_ids=[$id];
+        if(class_exists('SN_Invoice_Merge'))$history_ids=array_map(static fn($r)=>(int)$r->id,SN_Invoice_Merge::scoped_originals($invoice,fn($r)=>$this->allowed('view',$r)));
+        if(!$history_ids)throw new RuntimeException('History scope is empty');
+        $marks=implode(',',array_fill(0,count($history_ids),'%d'));
+        $raw=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_payments WHERE invoice_id IN ({$marks}) ORDER BY payment_stage_no,id",...$history_ids));
+        $rows=SN_Payment_Transactions::rows($invoice,true,fn($original)=>$this->allowed('view',$original));$by=[];foreach($raw ?: [] as $r)$by[(int)$r->id]=$r;
         $gateway_notices=[];
+        if(class_exists('SN_Invoice_Merge') && ($merge=SN_Invoice_Merge::group_annotation($id))){$gateway_notices[]=$merge['notice'];if($merge['bank_reconciliation_required'])$gateway_notices[]='نتیجه بانکی تاریخی نیازمند تطبیق مستقل است؛ مبلغ آن در وصول تأییدشده شمرده نشده است.';}
         foreach($rows as $r)if(!empty($r['is_gateway'])&&$r['status']==='reconcile_error')$gateway_notices[]='پرداخت درگاه #'.(int)$r['id'].' نیازمند تطبیق مالی است؛ مرجع بانکی حفظ شده و این مبلغ دوباره به فاکتور یا پورسانت اضافه نشده است.';
-        $events=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_payment_review_events WHERE invoice_id=%d ORDER BY id DESC LIMIT 200",$id),ARRAY_A) ?: [];
+        $events=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_payment_review_events WHERE invoice_id IN ({$marks}) ORDER BY id DESC LIMIT 200",...$history_ids),ARRAY_A) ?: [];
         foreach($events as &$event){$event['actor_name']=self::name((int)$event['actor_user_id']);$event['snapshot']=json_decode($event['snapshot_json'],true);unset($event['snapshot_json']);}unset($event);
         foreach($rows as &$row) {
-            $r=$by[(int)$row['id']] ?? null;if(!$r)continue;
+            $r=$by[(int)$row['id']] ?? null;if(!$r){$row['actions']=[];$row['read_only']=true;$row['review']=[];continue;}
             $m=self::metadata($r);
-            $current=(int)$r->payment_stage_no===$stage_no && !in_array((string)$invoice->status,['paid','approved','cancelled','payment_archived'],true);
+            $current=(int)$r->invoice_id===$id && (int)$r->payment_stage_no===$stage_no && !in_array((string)$invoice->status,['paid','approved','cancelled','payment_archived'],true);
+            if(class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::mutation_error($id,$stage_no)!=='')$current=false;
             $row['review']=['revision'=>max(1,(int)($m['revision'] ?? 1)),'document_revision'=>max(1,(int)($m['proof_version'] ?? 1)),'reason'=>(string)($m['reason'] ?? ''),'appeal'=>(string)($m['appeal'] ?? ''),'reviewer_name'=>!empty($m['reviewer_id'])?self::name((int)$m['reviewer_id']):'','reviewed_at'=>(string)($m['reviewed_at'] ?? ''),'bank_verification'=>$m['bank_verification'] ?? null];
             $own_payment=(int)$r->uploaded_by_user_id===$uid;
             $decidable=$current && self::modern($r) && $r->status==='pending' && !$own_payment;

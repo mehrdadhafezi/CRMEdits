@@ -7,16 +7,29 @@
  function number(v){return Number(String(v||'').replace(/[۰-۹]/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c);}).replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);}).replace(/[,٬\s]/g,''));}
  function money(v){return Number(v||0).toLocaleString('fa-IR')+' تومان';}
  function token(){return w.crypto&&w.crypto.randomUUID?w.crypto.randomUUID():Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_'+Math.random().toString(36).slice(2);}
+ function settled(summary){
+  var value=(summary||{}).remaining;
+  return (typeof value==='number'||typeof value==='string'&&value.trim()!=='')&&Number.isFinite(Number(value))&&Number(value)<=0.5;
+ }
+ function stageContent(s){
+  var labels={pending:'در انتظار پرداخت',pending_payment:'در انتظار پرداخت',pre_invoice:'در انتظار پرداخت',pending_financial_approval:'واریز ثبت شده؛ در انتظار تأیید مالی',receipt_uploaded:'رسید در انتظار بررسی مالی',paid:'پرداخت مرحله تأیید شده',approved:'پرداخت مرحله تأیید شده',rejected:'رد شده',cancelled:'لغو شده'};
+  return '<bdi dir="ltr">'+esc(s.stage_invoice_code)+'</bdi> — مبلغ مرحله: '+esc(money(s.amount))+'<br><small>'+esc(labels[s.status]||'وضعیت مرحله نیازمند بررسی')+' · <bdi dir="ltr">'+esc(s.stage_reference)+'</bdi></small>';
+ }
+ function renderStageRows(history,summary,columns){
+  if(!history||!history.available||settled(summary))return '';
+  var span=Number(columns);if(!Number.isInteger(span)||span<1||span>30)return '';
+  return (history.stages||[]).map(function(s){return '<tr class="sn-invoice-stage-row" data-sn-stage-row="true"><td colspan="'+span+'"><div class="sn-stage-amounts"><small>مرحله پرداخت</small><div>'+stageContent(s)+'</div></div></td></tr>';}).join('');
+ }
  function renderStages(history,summary){
   if(!history)return '';
   if(!history.available)return '<small role="status">دریافت مراحل کامل نشد؛ صفحه را بازخوانی کنید.</small>';
   var rows=history.stages||[];if(!rows.length)return '';
-  var labels={pending:'در انتظار پرداخت',pending_payment:'در انتظار پرداخت',pre_invoice:'در انتظار پرداخت',pending_financial_approval:'واریز ثبت شده؛ در انتظار تأیید مالی',receipt_uploaded:'رسید در انتظار بررسی مالی',paid:'پرداخت مرحله تأیید شده',approved:'پرداخت مرحله تأیید شده',rejected:'رد شده',cancelled:'لغو شده'};
+  if(!settled(summary))return '';
   var remaining=(summary||{}).remaining;
   var title=remaining==null?'وضعیت تسویه را از مانده کل فاکتور بررسی کنید':(Number(remaining)>0.5?'فاکتور هنوز تسویه کامل نشده':'مانده ثبت‌شده فاکتور صفر است');
   var active=rows.filter(function(s){return Number(s.stage_no)===Number((summary||{}).stage_no);})[0];
   var h='<details class="sn-invoice-stage-history"><summary>مراحل پرداخت ('+esc(rows.length)+')'+(active?' · <bdi dir="ltr">'+esc(active.stage_invoice_code)+'</bdi>':'')+'</summary><p>'+esc(title)+'</p>';
-  rows.forEach(function(s){h+='<p><bdi dir="ltr">'+esc(s.stage_invoice_code)+'</bdi> — مبلغ مرحله: '+esc(money(s.amount))+'<br><small>'+esc(labels[s.status]||'وضعیت مرحله نیازمند بررسی')+' · <bdi dir="ltr">'+esc(s.stage_reference)+'</bdi></small></p>';});
+  rows.forEach(function(s){h+='<p>'+stageContent(s)+'</p>';});
   return h+'</details>';
  }
  function render(rows,summary){
@@ -34,7 +47,7 @@
    if(p.manual_tracking_number)details.push('شماره پیگیری: '+p.manual_tracking_number);else if(p.manual_tracking_last6)details.push('پیگیری: '+p.manual_tracking_last6);
    if(p.manual_paid_at_jalali)details.push('واریز: '+p.manual_paid_at_jalali);
    if(!details.length)details.push(row.receipt_urls&&row.receipt_urls.length?'ثبت با فیش':'اطلاعات قدیمی / درگاه');
-   h+='<article class="sn-transaction-row"><div><strong>تراکنش <bdi>'+esc(row.transaction_code||('PAY-'+row.id))+'</bdi> · '+esc(row.amount_fmt||money(row.amount))+'</strong><span>'+esc(row.status_label||row.status)+'</span></div><p>'+esc(details.join(' · '))+'</p>'+w.snReceiptFiles.links(row)+'<small>مرحله '+esc(row.stage_no||row.payment_stage_no||1)+' از '+esc(row.stage_count||0)+' مرحله ثبت‌شده · <bdi>'+esc(row.stage_invoice_code||row.stage_reference||'')+'</bdi> · '+esc(row.source_label||row.payment_source_label||'')+' · '+esc(row.created_at_jalali||'')+'</small></article>';
+   h+='<article class="sn-transaction-row"><div><strong>تراکنش <bdi>'+esc(row.event_kind==='stage_approval'?'تأیید اداری '+row.event_key:(row.transaction_code||('PAY-'+row.id)))+'</bdi> · '+esc(row.amount_fmt||money(row.amount))+'</strong><span>'+esc(row.status_label||row.status)+'</span></div><p>'+esc(details.join(' · '))+'</p>'+w.snReceiptFiles.links(row)+'<small>مرحله '+esc(row.stage_no||row.payment_stage_no||1)+' از '+esc(row.stage_count||0)+' مرحله ثبت‌شده · <bdi>'+esc(row.stage_invoice_code||row.stage_reference||'')+'</bdi> · '+esc(row.source_label||row.payment_source_label||'')+' · '+esc(row.created_at_jalali||'')+'</small></article>';
   });
   return h+'</div></div>';
  }
@@ -50,7 +63,7 @@
    if(input){if($(input).val()===initialAmount)$(input).val(available>0?String(available):'');$(input).attr('data-available',available).prop('readonly',false);}
   }).fail(function(){if(ticket===contextRequest)$target.text('دریافت تراکنش‌ها انجام نشد؛ اتصال را بررسی کنید.');});
  }
- w.snPaymentTransactions={render:render,renderStages:renderStages,load:load,number:number};
+ w.snPaymentTransactions={render:render,renderStages:renderStages,renderStageRows:renderStageRows,load:load,number:number};
  // Keep one request key across network retries, but start a new one after success.
  $.ajaxPrefilter(function(options,original,jqXHR){
   var fd=options.data;if(!(fd instanceof FormData))return;

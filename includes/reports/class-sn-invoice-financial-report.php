@@ -76,7 +76,7 @@ final class SN_Invoice_Financial_Report
     public static function condition($db, string $status, string $alias = 'i'): array
     {
         if (!preg_match('/^[a-zA-Z0-9_]+$/D', $alias)) { throw new InvalidArgumentException('Invalid invoice alias'); }
-        $payments = $db->prefix . 'sn_payments';
+        $payments = class_exists('SN_Invoice_Merge') ? SN_Invoice_Merge::payment_source($db) : $db->prefix . 'sn_payments';
         $confirmed = "EXISTS (SELECT 1 FROM {$payments} fp WHERE fp.invoice_id={$alias}.id AND fp.status IN ('approved','paid'))";
         $has_ledger = "EXISTS (SELECT 1 FROM {$payments} fp WHERE fp.invoice_id={$alias}.id)";
         $pending = "EXISTS (SELECT 1 FROM {$payments} fp WHERE fp.invoice_id={$alias}.id AND " . self::pending('fp') . ')';
@@ -95,14 +95,15 @@ final class SN_Invoice_Financial_Report
 
     public static function financial_condition($db, string $filter): array
     {
-        $sum = "(SELECT COALESCE(SUM(fp.amount),0) FROM {$db->prefix}sn_payments fp WHERE fp.invoice_id=i.id AND fp.status IN ('approved','paid'))";
+        $payments = class_exists('SN_Invoice_Merge') ? SN_Invoice_Merge::payment_source($db) : $db->prefix . 'sn_payments';
+        $sum = "(SELECT COALESCE(SUM(fp.amount),0) FROM {$payments} fp WHERE fp.invoice_id=i.id AND fp.status IN ('approved','paid'))";
         $total = 'COALESCE(NULLIF(i.payment_total_amount,0),NULLIF(i.final_total,0),NULLIF(i.product_price,0),0)';
         $conditions = [
             'unpaid'=>"{$sum}=0", 'partial'=>"({$sum}>0 AND {$sum}<{$total}-0.005)",
             'settled'=>"({$total}>0 AND ABS({$sum}-{$total})<=0.005)",
             'overpaid'=>"{$sum}>{$total}+0.005",
             'mismatch'=>"ABS(COALESCE(i.paid_total_amount,0)-{$sum})>0.005",
-            'unapplied'=>"EXISTS (SELECT 1 FROM {$db->prefix}sn_payments fp WHERE fp.invoice_id=i.id AND fp.status IN ('verified','reconcile_error'))",
+            'unapplied'=>"EXISTS (SELECT 1 FROM {$payments} fp WHERE fp.invoice_id=i.id AND fp.status IN ('verified','reconcile_error'))",
         ];
         if ($filter === '' || $filter === 'all') { return ['1=1',[]]; }
         return [$conditions[$filter] ?? '0=1',[]];
@@ -115,9 +116,11 @@ final class SN_Invoice_Financial_Report
         return $rows;
     }
 
-    private function source(string $where): string
+    private function source(string $where, bool $include_sources=false): string
     {
         $p = $this->db->prefix;
+        $invoices=class_exists('SN_Invoice_Merge')?SN_Invoice_Merge::invoice_source($this->db,$include_sources):$p.'sn_invoices';
+        $payments=class_exists('SN_Invoice_Merge')?SN_Invoice_Merge::payment_source($this->db):$p.'sn_payments';
         $gateway = self::gateway('p'); $pending = self::pending('p');
         $confirmed = "p.status IN ('approved','paid')";
         $online = "p.pay_method IN ('online','gateway','zibal','zarinpal','asanpardakht')";
@@ -142,7 +145,7 @@ final class SN_Invoice_Financial_Report
             COALESCE(f.other_amount,0) other_amount,COALESCE(f.unapplied_amount,0) unapplied_amount,
             GREATEST({$amount}-COALESCE(f.confirmed_amount,0),0) remaining_amount,
             COALESCE(i.paid_total_amount,0)-COALESCE(f.confirmed_amount,0) discrepancy_amount
-            FROM {$p}sn_invoices i LEFT JOIN (
+            FROM {$invoices} i LEFT JOIN (
                 SELECT p.invoice_id,COUNT(*) ledger_count,
                 SUM(CASE WHEN {$confirmed} OR {$pending} OR p.status IN ('verified','reconcile_error') OR (p.status='rejected' AND NOT {$gateway}) THEN 1 ELSE 0 END) transaction_count,
                 SUM(CASE WHEN {$confirmed} THEN 1 ELSE 0 END) confirmed_count,
@@ -153,7 +156,7 @@ final class SN_Invoice_Financial_Report
                 SUM(CASE WHEN {$confirmed} AND {$card} THEN p.amount ELSE 0 END) card_amount,
                 SUM(CASE WHEN {$confirmed} AND NOT COALESCE({$online},0) AND NOT COALESCE({$card},0) THEN p.amount ELSE 0 END) other_amount,
                 SUM(CASE WHEN p.status IN ('verified','reconcile_error') THEN p.amount ELSE 0 END) unapplied_amount
-                FROM {$p}sn_payments p GROUP BY p.invoice_id
+                FROM {$payments} p GROUP BY p.invoice_id
             ) f ON f.invoice_id=i.id WHERE {$where}";
     }
 
@@ -167,7 +170,15 @@ final class SN_Invoice_Financial_Report
     {
         $ids = array_values(array_unique(array_filter(array_map('absint',$ids))));
         if (!$ids) { return []; }
-        $rows = $this->read($this->source('i.id IN (' . implode(',',array_fill(0,count($ids),'%d')) . ')'), $ids);
+        $rows = $this->read($this->source('i.id IN (' . implode(',',array_fill(0,count($ids),'%d')) . ')',true), $ids);
+        if(class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed())foreach($rows as &$row){
+            $merge=SN_Invoice_Merge::group_annotation((int)$row['id']);
+            if($merge && $merge['is_source']){
+                $row['merge']=$merge;
+                foreach(['total_amount','confirmed_amount','pending_amount','remaining_amount','online_amount','card_amount','other_amount','unapplied_amount','transaction_count','confirmed_count','pending_count','discrepancy_amount'] as $field)$row[$field]=0;
+            }
+        }
+        unset($row);
         return array_column($rows, null, 'id');
     }
 
@@ -212,12 +223,19 @@ final class SN_Invoice_Financial_Report
     public function payments(string $where, array $args, int $after = 0): array
     {
         $p = $this->db->prefix;
-        return $this->read("SELECT p.id,p.invoice_id,i.invoice_code,i.customer_name,i.customer_phone,{$this->seller} seller_id,
-            p.payment_stage_no,p.amount,p.status,p.pay_method,p.payment_source,p.created_at,p.updated_at,
+        $merged=class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed();
+        $payments=$merged?SN_Invoice_Merge::payment_source($this->db):$p.'sn_payments';
+        $invoices=$merged?SN_Invoice_Merge::invoice_source($this->db):$p.'sn_invoices';
+        $origin=$merged?'p.original_invoice_id':'p.invoice_id';$cursor=$merged?'p.merge_cursor':'p.id';
+        $extra=$merged?',p.merge_cursor,p.event_key,p.event_kind,p.original_invoice_id':'';
+        $seller=$merged?'p.original_seller_id':$this->seller;
+        if($merged)$where=str_replace($this->seller,'p.original_seller_id',$where);
+        return $this->read("SELECT p.id,p.invoice_id,i.invoice_code,i.customer_name,i.customer_phone,{$seller} seller_id,
+            p.payment_stage_no,p.amount,p.status,p.pay_method,p.payment_source,p.created_at,p.updated_at{$extra},
             CASE WHEN " . self::gateway('p') . " THEN 1 ELSE 0 END is_gateway,
-            (SELECT MAX(s.requested_amount) FROM {$p}sn_invoice_payment_stages s WHERE s.invoice_id=p.invoice_id AND s.stage_no=p.payment_stage_no) stage_amount
-            FROM {$p}sn_payments p INNER JOIN {$p}sn_invoices i ON i.id=p.invoice_id
-            WHERE ({$where}) AND p.id>%d ORDER BY p.id ASC LIMIT 200", array_merge($args,[$after]));
+            (SELECT MAX(s.requested_amount) FROM {$p}sn_invoice_payment_stages s WHERE s.invoice_id={$origin} AND s.stage_no=p.payment_stage_no) stage_amount
+            FROM {$payments} p INNER JOIN {$invoices} i ON i.id=p.invoice_id
+            WHERE ({$where}) AND {$cursor}>%d ORDER BY {$cursor} ASC LIMIT 200", array_merge($args,[$after]));
     }
 
     public static function settlement(array $row): string

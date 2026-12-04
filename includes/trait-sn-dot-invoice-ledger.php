@@ -111,6 +111,7 @@ trait SN_Dot_Invoice_Ledger
     /** Return null for legacy cases, whose physical invoice/token history is retained. */
     private function continue_staged_conversion_payment(object $case, string $type, float $amount, int $actor_id): ?array
     {
+        if(class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::case_is_merged((int)$case->id))return ['error'=>'این خرید ادغام شده است؛ درخواست روی فاکتورهای منبع مجاز نیست.'];
         global $wpdb; $t = $this->tables(); $link = $this->staged_conversion_link((int)$case->id);
         if (!$link) { return null; }
         $invoice = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_invoices WHERE id=%d", (int)$link->invoice_id));

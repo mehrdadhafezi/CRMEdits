@@ -155,6 +155,7 @@ final class SN_Invoice_SMS_Policy {
     /** Known invoice only. No phone, customer text, token or provider payload is stored. */
     public static function dispatch( int $id, callable $send, ?callable $uncertain = null, bool $previous = false ): array {
         $result = [ 'sent' => false, 'state' => 'failed', 'message' => '' ];
+        if(class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::group($id))return $result+['merge_hold'=>true];
         if ( isset( self::$active[ $id ] ) ) { $result['sent'] = (bool) $send(); return $result; }
         global $wpdb;
         $lock = self::lock_name( $id );

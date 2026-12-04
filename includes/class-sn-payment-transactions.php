@@ -6,10 +6,21 @@ require_once __DIR__.'/class-sn-payment-gateway-guard.php';
 class SN_Payment_Transactions
 {
     /** Read-only stage cards for an already scoped, paginated invoice list. */
-    public static function stage_history(array $invoices): array
+    public static function stage_history(array $invoices, bool $include_merge=true, ?callable $authorize_original=null): array
     {
         global $wpdb;
-        $result = []; $codes = [];
+        $result = []; $codes = []; $families=[];
+        if($include_merge && class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed()){
+            SN_Invoice_Merge::preload(array_column($invoices,'id'));
+            foreach($invoices as $invoice){
+                $root=(object)$invoice;
+                $authorize=$authorize_original??static fn($r)=>(int)$r->id===(int)$root->id ||
+                    (function_exists('is_user_logged_in') && is_user_logged_in() && (current_user_can('manage_options') ||
+                    (class_exists('SN_Scope_Service') && (new SN_Scope_Service())->can_view_invoice(get_current_user_id(),(int)$r->id))));
+                $originals=SN_Invoice_Merge::scoped_originals($root,$authorize);
+                if(count($originals)>1){$families[(int)$root->id]=array_map(static fn($r)=>(int)$r->id,$originals);foreach($originals as $r)$invoices[]=(array)$r;}
+            }
+        }
         foreach ($invoices as $invoice) {
             $id = (int)($invoice['id'] ?? 0);
             if ($id > 0) { $codes[$id] = (string)($invoice['invoice_code'] ?? ''); $result[$id] = ['available'=>false,'stages'=>[]]; }
@@ -24,10 +35,54 @@ class SN_Payment_Transactions
                 if (!isset($codes[$id]) || $no < 1) { continue; }
                 $result[$id]['stages'][] = ['stage_no'=>$no,'stage_reference'=>'STG-'.(int)$row['id'],
                     'stage_invoice_code'=>$codes[$id].'/'.$no,'amount'=>(float)$row['requested_amount'],
-                    'status'=>(string)$row['status']];
+                    'status'=>(string)$row['status'],'original_invoice_id'=>$id,'original_stage_id'=>(int)$row['id']];
             }
         }
+        foreach($families as $root=>$members){
+            $all=[];$available=true;
+            foreach($members as $id){$available=$available && $result[$id]['available'];$all=array_merge($all,$result[$id]['stages']);}
+            $result[$root]=['available'=>$available,'stages'=>$all];
+        }
         return $result;
+    }
+
+    /** Presentation only. Missing/invalid balances never imply settlement. */
+    public static function stages_settled(array $summary): bool
+    {
+        $value = $summary['remaining'] ?? null;
+        return (is_int($value) || is_float($value) || is_string($value))
+            && is_numeric($value) && is_finite((float)$value) && (float)$value <= 0.5;
+    }
+
+    private static function stage_content(array $stage): string
+    {
+        $labels = ['pending'=>'در انتظار پرداخت','pending_payment'=>'در انتظار پرداخت','pre_invoice'=>'در انتظار پرداخت',
+            'pending_financial_approval'=>'واریز ثبت شده؛ در انتظار تأیید مالی','receipt_uploaded'=>'رسید در انتظار بررسی مالی',
+            'paid'=>'پرداخت مرحله تأیید شده','approved'=>'پرداخت مرحله تأیید شده','rejected'=>'رد شده','cancelled'=>'لغو شده'];
+        return '<bdi dir="ltr">'.esc_html((string)($stage['stage_invoice_code'] ?? '')).'</bdi> — مبلغ مرحله: '
+            .esc_html(SN_Helpers::format_price((float)($stage['amount'] ?? 0))).'<br><small>'
+            .esc_html($labels[$stage['status'] ?? ''] ?? 'وضعیت مرحله نیازمند بررسی').' · <bdi dir="ltr">'
+            .esc_html((string)($stage['stage_reference'] ?? '')).'</bdi></small>';
+    }
+
+    public static function render_stage_history(array $history, array $summary): string
+    {
+        if (empty($history['available'])) { return '<small role="status">دریافت مراحل کامل نشد؛ صفحه را بازخوانی کنید.</small>'; }
+        if (empty($history['stages']) || !self::stages_settled($summary)) { return ''; }
+        $html = '<details class="sn-invoice-stage-history"><summary>مراحل پرداخت ('.count($history['stages']).')</summary>';
+        foreach ($history['stages'] as $stage) { $html .= '<p>'.self::stage_content($stage).'</p>'; }
+        return $html.'</details>';
+    }
+
+    public static function render_stage_rows(array $history, array $summary, int $columns): string
+    {
+        if (empty($history['available']) || self::stages_settled($summary) || $columns < 1 || $columns > 30) { return ''; }
+        $html = '';
+        foreach ($history['stages'] ?? [] as $stage) {
+            $html .= '<tr class="sn-invoice-stage-row" data-sn-stage-row="true"><td colspan="'.$columns.'">'
+                .'<div class="sn-stage-amounts"><small>مرحله پرداخت</small><div>'.self::stage_content($stage).'</div></div></td></tr>';
+        }
+        return $html;
     }
 
     /** Read-only identifiers. A stage/legacy summary is never a bank transaction. */
@@ -73,8 +128,17 @@ class SN_Payment_Transactions
         return $result;
     }
 
-    public static function rows($invoice): array
+    public static function rows($invoice, bool $include_merge=true, ?callable $authorize_original=null): array
     {
+        if ($include_merge && class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed()) {
+            $authorize_original=$authorize_original??static function($original) use($invoice): bool {
+                if ((int)$original->id===(int)$invoice->id) { return true; }
+                return function_exists('is_user_logged_in') && is_user_logged_in() &&
+                    (current_user_can('manage_options') || (class_exists('SN_Scope_Service') && (new SN_Scope_Service())->can_view_invoice(get_current_user_id(),(int)$original->id)));
+            };
+            $merged=SN_Invoice_Merge::transaction_rows($invoice,$authorize_original);
+            if ($merged!==null) { return $merged; }
+        }
         global $wpdb;
         $invoice = (object)$invoice;
         $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}sn_payments WHERE invoice_id=%d ORDER BY payment_stage_no ASC,id ASC", (int)$invoice->id), ARRAY_A) ?: [];

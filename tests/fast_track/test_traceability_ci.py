@@ -98,6 +98,22 @@ class TraceProofTests(unittest.TestCase):
    for head,payload in [(b'b'*40,True),(b'a'*40,False)]:
     with patch('traceability_ci.git',return_value=head),patch('product_invoice_ci.git',return_value=head),patch('traceability_ci.payload_matches_revision',return_value=payload),self.assertRaises(ValueError):trace.verify_hr_output(root/'hr','a'*40)
 
+ def test_explicit_commission_runtime_requires_matching_native_and_lifecycle_hashes(self):
+  hr,finance=self.records();expected='b'*64
+  runtime={**trace.RUNTIME,'includes/class-sn-purpose-commission.php':expected}
+  with tempfile.TemporaryDirectory()as folder:
+   root=pathlib.Path(folder)
+   for category,records in [('hr',hr),('finance',finance)]:
+    for name,data in records.items():
+     if 'commission_sha256'in data:data['commission_sha256']=expected
+     p=root/category/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(data))
+   with patch('traceability_ci.git',return_value=b'a'*40),patch('product_invoice_ci.git',return_value=b'a'*40):
+    trace.verify_hr_output(root/'hr','a'*40,runtime=runtime,payload_verifier=lambda _:True)
+    for name in ['trace242-native.json','trace242-lifecycle.json']:
+     p=root/'hr'/name;data=json.loads(p.read_text());p.write_text(json.dumps({**data,'commission_sha256':trace.COMMISSION_SHA}))
+     with self.subTest(name=name),self.assertRaises(ValueError):trace.verify_hr_output(root/'hr','a'*40,runtime=runtime,payload_verifier=lambda _:True)
+     p.write_text(json.dumps(data))
+
  def test_runner_keeps_old_suites_and_adds_all_new_real_scenarios(self):
   runner=(ROOT/'scripts/test-hr-integration.sh').read_text()
   for path in ['native.php','native-invoices.php','native-ledger.php','native-finance.php','tests/mis/run-all.php','tests/products/native-product-settings.php','tests/products/product-sms-races.py','tests/products/ci-browser.cjs','traceability.php','traceability-native.php','traceability-processes.py race','traceability-processes.py public-security','traceability-security.php','traceability-ci-browser.cjs','traceability-lifecycle.py','staged-gateway-native.php','staged-gateway-races.py','staged-gateway-ci-browser.cjs']:
