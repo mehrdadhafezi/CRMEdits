@@ -30,6 +30,7 @@ def verify_finance_output(output,wordpress):
 
 def verify_hr_output(output,merge,*,runtime=None,payload_verifier=None,version=VERSION):
  runtime=RUNTIME if runtime is None else runtime
+ commission_sha=runtime.get('includes/class-sn-purpose-commission.php',COMMISSION_SHA)
  product.verify_hr_output(output,merge,version=version,runtime=runtime,payload_verifier=payload_verifier or payload_matches_revision)
  root=Path(output)
  for name,minimum in {'trace242-unit.json':21,'trace242-native.json':51,'trace242-security.json':30,
@@ -37,7 +38,7 @@ def verify_hr_output(output,merge,*,runtime=None,payload_verifier=None,version=V
   row=completed(root,name,minimum)
   if row.get('version')!=version:raise ValueError('Wrong traceability candidate version: '+name)
   if name=='trace242-unit.json' and row.get('payment_model_sha256')!=runtime['includes/class-sn-payment-transactions.php']:raise ValueError('Wrong payment model unit evidence')
-  if name!='trace242-unit.json' and (row.get('core_sha256')!=runtime['includes/class-sn-plugin.php'] or row.get('commission_sha256')!=COMMISSION_SHA):raise ValueError('Trace evidence belongs to another runtime: '+name)
+  if name!='trace242-unit.json' and (row.get('core_sha256')!=runtime['includes/class-sn-plugin.php'] or row.get('commission_sha256')!=commission_sha):raise ValueError('Trace evidence belongs to another runtime: '+name)
  native=json.loads((root/'trace242-native.json').read_text())
  if native.get('wordpress')!='7.1.4' or not native.get('mysql'):raise ValueError('Real retained native runtime required')
  security=json.loads((root/'trace242-security.json').read_text())
@@ -50,7 +51,7 @@ def verify_hr_output(output,merge,*,runtime=None,payload_verifier=None,version=V
  if browser.get('desktop_mobile') is not True or browser.get('external_network_blocked') is not True:raise ValueError('Affected UI/escaping and retry browser proof required')
  lifecycle=completed(root,'trace242-lifecycle.json',20)
  if lifecycle.get('version')!=version or lifecycle.get('baseline_shas')!={'main':BASE,'experimental':EXPERIMENTAL}:raise ValueError('Both verified tracks must be rehearsed')
- if lifecycle.get('candidate_commit')!=merge or lifecycle.get('core_sha256')!=runtime['includes/class-sn-plugin.php'] or lifecycle.get('commission_sha256')!=COMMISSION_SHA:raise ValueError('Lifecycle evidence belongs to another candidate')
+ if lifecycle.get('candidate_commit')!=merge or lifecycle.get('core_sha256')!=runtime['includes/class-sn-plugin.php'] or lifecycle.get('commission_sha256')!=commission_sha:raise ValueError('Lifecycle evidence belongs to another candidate')
  expected=[{'track':track,'baseline':sha,'passed':True,'fresh_namespace':True,'full_restore':True}for track,sha in [('main',BASE),('experimental',EXPERIMENTAL)]]
  if lifecycle.get('profiles')!=expected:raise ValueError('Incomplete lifecycle track results')
  for flag in ['fresh_namespaces','legacy_identities_preserved','new_financial_state_preserved_on_code_swap','full_backup_restore_verified','post_restore_bootstrap_schema_verified','outside_tables_preserved']:

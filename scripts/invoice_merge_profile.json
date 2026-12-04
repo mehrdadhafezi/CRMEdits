@@ -575,10 +575,12 @@
     "scripts/test-invoice-reporting.sh",
     "scripts/test-payment-tracking.sh",
     "scripts/test-prepayment-edit.sh",
+    "scripts/traceability_ci.py",
     "tests/fast_track/test_invoice_merge_ci.py",
     "tests/fast_track/test_risk_report.py",
     "tests/fast_track/test_stage_case_ci.py",
     "tests/fast_track/test_stage_visibility_ci.py",
+    "tests/fast_track/test_traceability_ci.py",
     "tests/hr/browser.cjs",
     "tests/hr/ci-code-state.php",
     "tests/hr/ci-mis-bootstrap.php",
@@ -664,6 +666,8 @@
     "tests/products/product-sms-race.php": "01b91e768603639cfaabf9f202fa06c007319075e5bb080360dac235e6d14e2c",
     "tests/products/product-sms-races.py": "edbdd3d53b08afae9ef9d71a5ceca1e4f415e7856d11278503e45c892ba026ad",
     "tests/reporting/invoice-financial-browser.cjs": "3959eb7a060178873b722495ebc9b7e2d6e10725d515bba31d13abd8c20de6b9",
-    "tests/payments/finance-query-native.php": "301159cdd6fc8a0779ab5f3d7356e06dca8068f16280cfa2fc156f91b7540c69"
+    "tests/payments/finance-query-native.php": "301159cdd6fc8a0779ab5f3d7356e06dca8068f16280cfa2fc156f91b7540c69",
+    "scripts/traceability_ci.py": "64365c9263915a7bfd61162eabc9f389b4e7d322a3f789f69c8b099d9526952e",
+    "tests/fast_track/test_traceability_ci.py": "1094577e13e4d1fdb65c4aba5cd3e6428b665291352eddc807ee7d6eef19db50"
   }
 }
