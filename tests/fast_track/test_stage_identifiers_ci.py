@@ -152,6 +152,21 @@ class StageIdentityEvidenceTests(unittest.TestCase):
                       'phase stage-identifiers-unit', 'phase stage-identifiers-native', 'phase stage-identifiers-browser']:
             self.assertIn(token, shell)
 
+    def test_nested_runners_accept_exact_identity_payload_and_retain_all_other_checks(self):
+        suffix = ' || python3 -B scripts/stage_identifiers_ci.py authorize --revision "$GITHUB_SHA"'
+        for name in ['scripts/test-invoice-reporting.sh', 'scripts/test-payment-tracking.sh',
+                     'scripts/test-prepayment-edit.sh']:
+            with self.subTest(runner=name):
+                before = subprocess.check_output(['git', 'show', 'a54a7a47bf2f7a0b12e784b202d48b5e61f6c3fa:' + name], cwd=ROOT).decode().splitlines()
+                after = (ROOT / name).read_text().splitlines()
+                self.assertEqual(len(before), len(after))
+                changed = [(old, new) for old, new in zip(before, after) if old != new]
+                self.assertEqual(len(changed), 1)
+                self.assertTrue(changed[0][0].startswith('python3 -B scripts/'))
+                self.assertEqual(changed[0][1], changed[0][0] + suffix)
+                self.assertIn(name, gate.PROFILE['changed_paths'])
+                self.assertEqual(gate.PROFILE['validation_files'][name], hashlib.sha256((ROOT / name).read_bytes()).hexdigest())
+
     def test_all_existing_phase_commands_and_finance_matrix_are_unchanged(self):
         before = subprocess.check_output(['git', 'show', 'a1ee93f7011c73db9bb4dedd551afbc725f6b133:scripts/test-hr-integration.sh'], cwd=ROOT).decode()
         after = (ROOT / 'scripts/test-hr-integration.sh').read_text()
