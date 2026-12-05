@@ -1,7 +1,9 @@
 <?php
 /** Fresh local WordPress/MySQL only; no real provider or existing database. */
 require dirname(__DIR__).'/hr/native-support.php';hr239_bootstrap();
-if(getenv('SN_LOCAL_STAGE_IDENTITY')!=='YES')throw new RuntimeException('Local identity fixture required');
+$identity250Local=getenv('SN_LOCAL_STAGE_IDENTITY')==='YES';
+$identity250CI=getenv('SN_APPROVAL_ALLOW_SYNTHETIC')==='YES' && getenv('GITHUB_ACTIONS')==='true' && getenv('RUNNER_ENVIRONMENT')==='github-hosted';
+if($identity250Local===$identity250CI)throw new RuntimeException('One guarded local or hosted synthetic identity namespace required');
 $f=hr239_data();global $wpdb;$plugin=sn_bootstrap_plugin_instance();$admin=(int)$f['admin_id'];$seller=(int)$f['users']['seller_a']['id'];
 wp_set_current_user($admin);$it=$wpdb->prefix.'sn_invoices';$pt=$wpdb->prefix.'sn_payments';$st=$wpdb->prefix.'sn_invoice_payment_stages';
 $seed=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$it} WHERE seller_id=%d ORDER BY id LIMIT 1",$seller),ARRAY_A);
@@ -60,12 +62,17 @@ hr239_ok($raw['orderId']===' '.$code.'/2 ' && !isset($call('sn_zibal_merge_expor
 $raw=$call('sn_zibal_normalize_report_transaction',['trackId'=>true,'orderId'=>false,'amount'=>1000]);
 hr239_ok($raw===[],'malformed provider identity types do not become valid track strings');
 $child=$GLOBALS['hr239_root'].'/identity250-child.php';
-file_put_contents($child,<<<'PHP'
+file_put_contents($child,str_replace('__IDENTITY_SUPPORT__',var_export(realpath(dirname(__DIR__).'/hr/native-support.php'),true),<<<'PHP'
 <?php
-if(getenv('SN_LOCAL_STAGE_IDENTITY')!=='YES' || !preg_match('#^/tmp/sn-identity-[a-f0-9]{8}$#D',(string)getenv('SN_IDENTITY_ROOT')))exit(74);
+$identity250Local=getenv('SN_LOCAL_STAGE_IDENTITY')==='YES';
+$identity250CI=getenv('SN_APPROVAL_ALLOW_SYNTHETIC')==='YES' && getenv('GITHUB_ACTIONS')==='true' && getenv('RUNNER_ENVIRONMENT')==='github-hosted';
+if($identity250Local===$identity250CI)exit(74);
+$identity250Root=(string)getenv($identity250Local?'SN_IDENTITY_ROOT':'SN_APPROVAL_ROOT');
+$identity250Pattern=$identity250Local?'#^/tmp/sn-identity-[a-f0-9]{8}$#D':'#^/tmp/sn-approval-[A-Za-z0-9]{8}$#D';
+if(!preg_match($identity250Pattern,$identity250Root)||realpath($identity250Root)!==$identity250Root||is_link($identity250Root))exit(74);
 define('WP_ADMIN',true);$identity250Action=(string)$argv[2];if($identity250Action!=='identity-export')define('DOING_AJAX',true);
-require getenv('SN_IDENTITY_ROOT').'/wordpress/wp-load.php';
-require '/test-source/tests/hr/native-support.php';hr239_bootstrap(false);sn_bootstrap_plugin_instance(true);
+require $identity250Root.'/wordpress/wp-load.php';
+require __IDENTITY_SUPPORT__;hr239_bootstrap(false);sn_bootstrap_plugin_instance(true);
 wp_set_current_user((int)$argv[1]);$_SERVER['REQUEST_METHOD']='POST';
 $fields=json_decode(base64_decode($argv[3]),true,512,JSON_THROW_ON_ERROR);
 if($identity250Action==='identity-export'){
@@ -75,7 +82,7 @@ if($identity250Action==='identity-export'){
 $_POST=array_merge(['action'=>$identity250Action,'nonce'=>wp_create_nonce('sn_public'),'q'=>'12345678','tab'=>'all'],$fields);$_REQUEST=$_POST;
 do_action('wp_ajax_'.$identity250Action);
 PHP
-);chmod($child,0600);
+));chmod($child,0600);
 $subprocess=static function(int $actor,string $action,array $fields=[])use($child):string{
  $pipes=[];$process=proc_open([PHP_BINARY,'-d','sendmail_path=/bin/false',$child,(string)$actor,$action,base64_encode(wp_json_encode($fields))],[['pipe','r'],['pipe','w'],['pipe','w']],$pipes);
  if(!is_resource($process))throw new RuntimeException('Synthetic child could not start');fclose($pipes[0]);
@@ -103,6 +110,6 @@ foreach(['invoices','payments'] as $view){
  else{hr239_ok(count($found)===4,'actual ledger CSV keeps every attempt');$match=array_values(array_filter($found,static fn($r)=>$r['شناسه تراکنش']==='PAY-'.$ids[0]));hr239_ok(count($match)===1 && $match[0]['کد مرحلهٔ همین تراکنش؛ نمایشی']===$code.'/1' && $match[0]['شماره سفارش ثبت‌شدهٔ درگاه']===$code,'actual ledger CSV preserves historical stage and plain recorded order');}
 }
 wp_set_current_user($admin);hr239_ok($before===hr239_financial_fingerprint(),'all identity projections preserve original financial rows and commissions');
-file_put_contents($GLOBALS['hr239_output'].'/stage-identifiers-native.json',wp_json_encode(['passed'=>true,'assertions'=>$GLOBALS['hr239_checks'],'version'=>SN_VERSION,'real_wordpress_mysql'=>true,'real_controllers'=>true,'synthetic'=>true,'production_touched'=>false,'real_provider_calls'=>0]));
+file_put_contents($GLOBALS['hr239_output'].'/stage-identifiers-native.json',wp_json_encode(['passed'=>true,'assertions'=>$GLOBALS['hr239_checks'],'version'=>SN_VERSION,'real_wordpress_mysql'=>true,'real_controllers'=>true,'synthetic'=>true,'production_touched'=>false,'real_provider_calls'=>0,'actual_csv_export'=>true,'scope_nonce_negative'=>true,'financial_rows_unchanged'=>true,'model_sha256'=>hash_file('sha256',SN_PLUGIN_DIR.'includes/class-sn-payment-transactions.php'),'core_sha256'=>hash_file('sha256',SN_PLUGIN_DIR.'includes/class-sn-plugin.php')]));
 hr239_private('identity250-browser.json',['synthetic'=>true,'invoice_id'=>$id,'invoice_code'=>$code,'payments'=>$ids,'finance_row'=>$items[0]]);
 echo 'STAGE_IDENTITY_NATIVE_TOTAL '.$GLOBALS['hr239_checks'].PHP_EOL;

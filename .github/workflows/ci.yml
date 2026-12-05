@@ -181,7 +181,7 @@ jobs:
         run: bash scripts/test-hr-integration.sh
       - name: Run isolated canonical merge regression
         run: |
-          if python3 -B scripts/invoice_merge_ci.py authorize --revision "$GITHUB_SHA"; then
+          if python3 -B scripts/stage_identifiers_ci.py authorize --revision "$GITHUB_SHA" || python3 -B scripts/invoice_merge_ci.py authorize --revision "$GITHUB_SHA"; then
             python3 -B scripts/test-invoice-merge.py
           fi
       - name: Verify bounded HR evidence
@@ -193,6 +193,7 @@ jobs:
           name: hr-reissue-native-${{ github.sha }}-${{ github.run_attempt }}
           path: |
             test-results/hr/*.json
+            test-results/hr/stage-identities-*.png
             test-results/hr/invoice-merge/*.json
             test-results/hr/invoice-merge/*.png
             test-results/hr/browser/summary.json

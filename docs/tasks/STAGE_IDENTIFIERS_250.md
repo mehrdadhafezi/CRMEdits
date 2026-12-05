@@ -34,3 +34,13 @@ Test-only HR bootstrap adds a separate local Docker namespace guarded by an expl
 See the local handoff for exact executed tests, source fingerprints and results. Pure/SQLite tests and browser components use synthetic fixtures. Native controller, gateway/callback, ledger and authorization regressions use disposable WordPress/MySQL; gateway HTTP responses are simulated. Component browser transport is mocked and is not a live site or real provider test. The official provider documentation could not be retrieved with the available web tool; no current live-provider behavior is certified.
 
 CI definitions and historical hash-bound profiles are not relaxed. The existing published profile certifies 2.0.249, not this new local revision. A separately reviewed exact-revision CI/evidence update and all required checks remain necessary before any future publication. Nothing here authorizes changing a historical order ID or automatically reconciling/approving a payment.
+
+## Local CI-definition follow-up
+
+The additive `scripts/stage_identifiers_ci.py` profile binds the unchanged 128-file
+2.0.250 payload and all validation inputs. It delegates the complete canonical-merge
+proof chain and adds identifier unit, native CSV/access and component-browser evidence.
+The native fixture now supports the existing guarded GitHub-hosted sandbox as well as
+the original strict local namespace; ambiguous or other targets remain rejected.
+The old 2.0.249 profile stays historical. Official execution still needs the exact
+revision on GitHub and all retained Finance/HR gates; no push is authorized here.
