@@ -172,3 +172,10 @@ financial projections, immutable original records, unchanged per-original access
 retired payment holds, additive export metadata and protected business hooks.
 The operator CLI is disabled for writes by default; installation does not merge
 data. The existing operational source references remain authoritative.
+
+## Local 2.0.250 stage identifiers
+
+See [the stage and gateway-order identity contract](../tasks/STAGE_IDENTIFIERS_250.md)
+for registered invoice codes, historical payment stages, exact recorded provider
+orders and additive CSV projections. No request, callback, authorization, schema
+or financial write contract changes. This local revision is not release-certified.

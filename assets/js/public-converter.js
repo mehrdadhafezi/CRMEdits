@@ -283,7 +283,7 @@
 		}
         var amountCell='<div class="sn-stage-amounts"><span>کل: '+esc(money(row.payment_total_amount||0))+'</span><span>پرداخت‌شده: '+esc(money(row.paid_total_amount||0))+'</span><strong>مانده: '+esc(money(row.remaining_amount||0))+'</strong><small>مبلغ این مرحله: '+esc(money(row.amount||0))+'</small></div>';
         html += '<tr>' +
-          '<td><code>' + esc(row.display_invoice_code || row.invoice_code || '') + '</code>' + caseMeta + (row.display_stage_no ? '<small>مرحله '+esc(row.display_stage_no)+'</small>' : '') + '</td>' +
+          '<td><code>' + esc(row.invoice_code || '') + '</code>' + (row.display_invoice_code&&row.display_invoice_code!==row.invoice_code?'<small>کد خرید مرجع: '+esc(row.display_invoice_code)+'</small>':'') + caseMeta + (row.display_stage_no ? '<small>مرحلهٔ پرونده: '+esc(row.display_stage_no)+'</small>' : '') + '</td>' +
           '<td><span class="sn-converter-invoice-source ' + sourceClass + '">' + esc(row.source_label || 'صدور دستی') + '</span></td>' +
           '<td><strong>' + esc(row.customer_name || '—') + '</strong><small dir="ltr">' + esc(row.customer_phone || '—') + '</small></td>' +
           '<td>' + esc(row.product_name || '—') + '</td>' +

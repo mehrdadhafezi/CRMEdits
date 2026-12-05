@@ -1,0 +1,637 @@
+{
+  "base": "8cc09e98dcecaab2cd251146cbf99ace989cf9a7",
+  "version": "2.0.250",
+  "package_sha256": "63646d81aceb57f6e413e6fad70236f908253a055ba3d265921a9e6cc50f7231",
+  "runtime": [
+    {
+      "path": "assets/css/admin.css",
+      "sha256": "74d74516d3047c4b0155611b12b97a266addea89bce524042a3e9eacd923f626"
+    },
+    {
+      "path": "assets/css/campaign-analytics.css",
+      "sha256": "edf1d79730d3dfc591d8d2bd92d12e10988cfbb092b9ee3015b86e501c4dc686"
+    },
+    {
+      "path": "assets/css/customer-portal.css",
+      "sha256": "963f00783b1a64f787f3ff6e4295b65d37f7d0d0a01384c869f8225474646350"
+    },
+    {
+      "path": "assets/css/dot-flow.css",
+      "sha256": "5cd3d31b1ef22fec0e64fe7731dd8ca99badf34d73140787703436238afc916c"
+    },
+    {
+      "path": "assets/css/dot-marketing.css",
+      "sha256": "7173822c804e3178696203ded55aec01da4ee5acf0fdce085f042bddb5dd03db"
+    },
+    {
+      "path": "assets/css/dot-test-sms.css",
+      "sha256": "999d15a7b7d30f167dbb15986f7c41df72b569da26d83d64d70a3505a25df66f"
+    },
+    {
+      "path": "assets/css/hr-front.css",
+      "sha256": "127f89e74266033e37b04b3f3278315c87c229d03254ca7c3325f62e512103f9"
+    },
+    {
+      "path": "assets/css/hr-invoice-reissue.css",
+      "sha256": "478e472cee6117bd3335b240ead011067e61dd475040584a8798253e3a7738da"
+    },
+    {
+      "path": "assets/css/hr-transfer.css",
+      "sha256": "085610a7f054b0ca8d255ff5780bc6db20d2eeb46db3abf48d92cba806af941a"
+    },
+    {
+      "path": "assets/css/hr-workforce-filters.css",
+      "sha256": "59dd69d4467b803237bcf2d34bd2459d449557b0a3bd0f323fd4b11dab1b3d02"
+    },
+    {
+      "path": "assets/css/invoice-review.css",
+      "sha256": "ddb75db1b5af7c55dd1a6ed911329564113c8d512b796129c1403c5c055b2d3a"
+    },
+    {
+      "path": "assets/css/mis-portal.css",
+      "sha256": "78afc60f0fbb4835fcc320e663d5c9a59cecd975a4e3eadabd0123ff9a9b2c88"
+    },
+    {
+      "path": "assets/css/operations-flow.css",
+      "sha256": "3e1ea8f44e8e0ba5c5ee011c0aa152a6fb07164ea591e43f62a1c868acba755e"
+    },
+    {
+      "path": "assets/css/panel-access.css",
+      "sha256": "9c317caa6f9e338f687d5e16664d0c00c04fd0d3fd4435fc81d61331b21ff3b2"
+    },
+    {
+      "path": "assets/css/patra-console.css",
+      "sha256": "8a95a7d7476e6c2d47786b84f562483bb040ae2508c5b0dd03ad61addf6e61cf"
+    },
+    {
+      "path": "assets/css/payment-batch.css",
+      "sha256": "08d4057372bb28a3da781e8df1a01f4f187d1bff6a3ad33ce948bda2b3e88f91"
+    },
+    {
+      "path": "assets/css/projects.css",
+      "sha256": "f7d59887f7f6581d7d9907668cee6f1592373c20e0be4fab022cc94790b1dda9"
+    },
+    {
+      "path": "assets/css/public-performance.css",
+      "sha256": "0c666f6166680c6756878d16b05db88e99a685be48a80933475470b266c610fa"
+    },
+    {
+      "path": "assets/css/public.css",
+      "sha256": "f073d5f08a1292bd00a1667dfcd3249dd87ed0d2d23a46e80614a3e420186546"
+    },
+    {
+      "path": "assets/css/sales-catalog.css",
+      "sha256": "e2c0d57e4ddb7f4bf30569aee6929d4ee9a318854466a27a8b024df8da8f1069"
+    },
+    {
+      "path": "assets/css/support-console.css",
+      "sha256": "35d4d6972ef4e4ce106a33e1d620b4cf63c43ad24a8623b0c6a5b56f00a2abac"
+    },
+    {
+      "path": "assets/fonts/patra-vazirmatn-OFL.txt",
+      "sha256": "17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31"
+    },
+    {
+      "path": "assets/fonts/patra-vazirmatn.woff2",
+      "sha256": "4e3fa217d38fdafc1fea4414ceb58ca5e662cf0ab5fa735a8c8c20e8b42cad92"
+    },
+    {
+      "path": "assets/js/admin.js",
+      "sha256": "c369eb2580dccc6b996adbbe57882a9bda4f02d6fe1298849e36fee6893e8d8a"
+    },
+    {
+      "path": "assets/js/campaign-tracking.js",
+      "sha256": "3c6415b83c531e90ad681a9a5b26a5a5499a3419cd4324b1173422f2bb03db0a"
+    },
+    {
+      "path": "assets/js/customer-portal.js",
+      "sha256": "3c5342fe68f430db1b59655482eea9b2c50541b1bf151931fdbed9312111b24b"
+    },
+    {
+      "path": "assets/js/hr-invoice-reissue.js",
+      "sha256": "72457535ef370ea1d3395dad9188ce5625186ae31f0c4ff72de672780a090b98"
+    },
+    {
+      "path": "assets/js/hr-transfer.js",
+      "sha256": "4c7fb2d55a6b0e23a04b76e8208e97d347012973ecd815b985de4a5d38cc4d37"
+    },
+    {
+      "path": "assets/js/hr-workforce-filters.js",
+      "sha256": "b5ec3bf40eb19e778d8e0caea2ccb5301a086293b47740942f3bd74ace7a885b"
+    },
+    {
+      "path": "assets/js/invoice-review.js",
+      "sha256": "179201350d01510575cdf01acdd04689b3026d1f20e8a34b15043b9be0f1793c"
+    },
+    {
+      "path": "assets/js/mis-classic.js",
+      "sha256": "8544f8595e13d89c4a225b8596111601824c093aa4c3ca24f3c0a1f0cc438247"
+    },
+    {
+      "path": "assets/js/mis-portal.js",
+      "sha256": "95cf67e5ed268a9ac8184fd939f72c048c6bc2e24c315d15bb5286bbb37b4fcd"
+    },
+    {
+      "path": "assets/js/operations-flow.js",
+      "sha256": "3ea334141201a3e3f586271115748c21191a4390c230704abc45fa882f6a621d"
+    },
+    {
+      "path": "assets/js/patra-console.js",
+      "sha256": "cb9081140db748cc763149d825fc7758a41e5130bc65c8430382f46a053dbc1e"
+    },
+    {
+      "path": "assets/js/payment-batch.js",
+      "sha256": "88671cca108d0d987050778edf6148f7b83c33fe0fb0cd8811850802a0804227"
+    },
+    {
+      "path": "assets/js/payment-transactions.js",
+      "sha256": "815da2141c97a9136842c37afe2fe2932a41963c2dda7750c8424f3251ea6a29"
+    },
+    {
+      "path": "assets/js/plus-invoice-editor.js",
+      "sha256": "5957c08ea50c53b12bbb0184a5635b725b03eeedfe37140934cddaad1fb18306"
+    },
+    {
+      "path": "assets/js/product-card-sync.js",
+      "sha256": "88a24b62d7dcf9c500c95ad79e5965566f42cbcc2e69d9b60632e7eccdff0c8b"
+    },
+    {
+      "path": "assets/js/product-invoice-sms.js",
+      "sha256": "54dce8a63175ad899c2f287a18dae9fc0ed7a8b59142a57a0e3cb384fb652242"
+    },
+    {
+      "path": "assets/js/public-auth.js",
+      "sha256": "7653dbd6ffd77bb3964c578c88ecb4b67436d4287bbf7dfc9a60b09c880ca2bd"
+    },
+    {
+      "path": "assets/js/public-converter.js",
+      "sha256": "1453243b71e0483466623105b2fe2643bc2d839c2d0fd8aa6a971e21855e3ac7"
+    },
+    {
+      "path": "assets/js/public-dot-marketing.js",
+      "sha256": "c55766b1f2b2ac882c9d4a93504eb099f5c8c9c514bc6d384fc2b949fb1618d0"
+    },
+    {
+      "path": "assets/js/public-dot-test-sms-1.0.160.js",
+      "sha256": "00902dc0df0ac0a55bd3a9ff2f0ef3dee8aa7ff825223301b0020b6c424f2fbf"
+    },
+    {
+      "path": "assets/js/public-dot.js",
+      "sha256": "f9598d0ca923f758e7f53482adddcdac8889b6bdfc7a825f31a362e7af3df9c7"
+    },
+    {
+      "path": "assets/js/public-invoice.js",
+      "sha256": "7160d95c00a182aa34c3241620344594164aee3058c5ea42bf87a0029549fa23"
+    },
+    {
+      "path": "assets/js/public-manager.js",
+      "sha256": "6b486047701496b16331b9e02a31045968b5abee3a3d5d7c3fc59a2ef71ffed0"
+    },
+    {
+      "path": "assets/js/public-projects.js",
+      "sha256": "c5ed21485846aa72476c2654acbbbfbe8f922302835a7d9e69f6579dd05b011e"
+    },
+    {
+      "path": "assets/js/public-seller.js",
+      "sha256": "5914847bf939077040cca83187909b4f079d65e74c500851fc21168313e9984e"
+    },
+    {
+      "path": "assets/js/public-shell.js",
+      "sha256": "acebd84e630e5a9cf16b9fd8814977c2f0a230a38cd556edb362c9ce410d1cdb"
+    },
+    {
+      "path": "assets/js/public-supervisor.js",
+      "sha256": "50862466fead94567a7e0ec2a436dd9e0293957c2d40c987d9d3e0f67d4a627e"
+    },
+    {
+      "path": "assets/js/public.js",
+      "sha256": "1e87bf0288326b65a5b16654d3f3fdd8f2693fc85c72ddefbeff750f1b4258a5"
+    },
+    {
+      "path": "assets/js/receipt-review.js",
+      "sha256": "351af57c5a7f28a0b95a38ab5936f01dd62d9f87aab48accb5f453ca341db3d5"
+    },
+    {
+      "path": "assets/js/sales-catalog-admin.js",
+      "sha256": "930335604b0d1caa05be815b01bf34f2ef9262738ee73d2d65d814647ac43dbc"
+    },
+    {
+      "path": "assets/js/sales-catalog-staff.js",
+      "sha256": "f7a356de41e770b51bda685ca8640201f95d43a87d76db4622eec73e3f6b9eeb"
+    },
+    {
+      "path": "assets/js/subscription-plus.js",
+      "sha256": "f51a4deb85651f64df3d7ec80eb12c9c33b1ac819488f91e52eba748a9421f38"
+    },
+    {
+      "path": "assets/js/support-console.js",
+      "sha256": "08a715c48a378dff4542dcfff2fd7c3b583d8ebbb4d5450132395ce416d8e5f3"
+    },
+    {
+      "path": "assets/js/unified-invoice-payments.js",
+      "sha256": "e9b11b4f7e90a0a415ec4c46be84c9c332c0cf3b234e90b980d97291dc6d4aff"
+    },
+    {
+      "path": "includes/class-sn-activator.php",
+      "sha256": "3045c5165df10d928c9cf1f838cd5d852f8874e4530b352b1b619a9e9ccc942e"
+    },
+    {
+      "path": "includes/class-sn-biavin-api.php",
+      "sha256": "e0e3561c46d5a8025b5e4e9b701bdddab06b63da87490356a04546225913d6ba"
+    },
+    {
+      "path": "includes/class-sn-bulk-order-export.php",
+      "sha256": "96543a47367106543c8a5516b4206878df5117522a15f7ef2535c0a0a94af1d8"
+    },
+    {
+      "path": "includes/class-sn-campaign-tracking.php",
+      "sha256": "cbf8d315491d73f283e92ceb06876a8d8f6adbfbd3531088fdc64738ab7b505f"
+    },
+    {
+      "path": "includes/class-sn-conversion-cash-credit.php",
+      "sha256": "bfd83f1d9516499419f13539cc44da23656067b23119628cf9ec11f7aea51826"
+    },
+    {
+      "path": "includes/class-sn-customer-portal.php",
+      "sha256": "f437e52aa7e159a85ce14b65f8f69ee133d66ab50570e6aefafc3cd7d1c98acb"
+    },
+    {
+      "path": "includes/class-sn-dot-flow.php",
+      "sha256": "0fa75226d25727d2637540993ba949a65c8f970b7769873a2eb79be71998865c"
+    },
+    {
+      "path": "includes/class-sn-helpers.php",
+      "sha256": "417d1cd4a182c5010aa8bc0505b8c993810a55fd56920fcc51b8395039864ba3"
+    },
+    {
+      "path": "includes/class-sn-hierarchy-service.php",
+      "sha256": "8ade11e657b3ba160086df870002fa463a3070928da69d06040c9dd0681bf9df"
+    },
+    {
+      "path": "includes/class-sn-hr-front-panel.php",
+      "sha256": "d582359f022c3b631944a56f8b1f5e7484614e1e92aa89241203761a9b7d3ed9"
+    },
+    {
+      "path": "includes/class-sn-hr-invoice-reissue.php",
+      "sha256": "1ad645e71cfdaeb63fb9bb81d12646515d2ee626b947099930f88ba7dfb683d8"
+    },
+    {
+      "path": "includes/class-sn-hr-service.php",
+      "sha256": "f75c76c397ffb8a71e7d465fbdf9bc9a917545592315e3d47e555ceaf2df40dc"
+    },
+    {
+      "path": "includes/class-sn-hr-transfer.php",
+      "sha256": "121cf728041df2bfef9c3b9c176394008e62a6eba4bc43c367708c176fd6d2b1"
+    },
+    {
+      "path": "includes/class-sn-hr-workforce-filters.php",
+      "sha256": "97017936813ffa2a4521c591ebe17ccc84e4393f84190f5c7614b3196c38ee49"
+    },
+    {
+      "path": "includes/class-sn-invoice-edit-quote.php",
+      "sha256": "da0cedf04103d3b42360c8d2f8eef5b07ac873c277021e43f9ca55bc525459ec"
+    },
+    {
+      "path": "includes/class-sn-invoice-merge-cli.php",
+      "sha256": "d7cabcb9cff7fd72c571da057c923261e5e2b3059162450aa5619ab6857ab94a"
+    },
+    {
+      "path": "includes/class-sn-invoice-merge-projection.php",
+      "sha256": "ffb2db0451d4e2d966fd07f4fa1d00dd5485ee2052cb21b5fe98dc80113f6a51"
+    },
+    {
+      "path": "includes/class-sn-invoice-merge.php",
+      "sha256": "5b4733fd8b9e33d517e732b11f3186a367bce8aa8e1f3643f6a0f34c2efa8d5e"
+    },
+    {
+      "path": "includes/class-sn-invoice-review.php",
+      "sha256": "ce1c43b27743a6f1c34df8969a01b8e2004acb3983cc6e4b24f19fd156d296ee"
+    },
+    {
+      "path": "includes/class-sn-invoice-sms-policy.php",
+      "sha256": "da8aaabfd43152bfc58fd98d4fabfbed755543673e15f11331d96f62d327bca2"
+    },
+    {
+      "path": "includes/class-sn-invoice.php",
+      "sha256": "3b407b613d5f01067c59193d582ce67a4982f04321393198be8ed45591f5831d"
+    },
+    {
+      "path": "includes/class-sn-migration-service.php",
+      "sha256": "4875fbcf2171303ea2a43371a108065b8a8cdf8182501e1036542ca05eef4953"
+    },
+    {
+      "path": "includes/class-sn-mis-feedback.php",
+      "sha256": "862e348d8e1dceccb243188d255bf80af0160f7bfa0f1d6b49e2d048bb251760"
+    },
+    {
+      "path": "includes/class-sn-mis-http.php",
+      "sha256": "9dd1b7abc11d0d9566abd7339c7dc4ecbfac794187fc5b7b3a3522418fa5c2cf"
+    },
+    {
+      "path": "includes/class-sn-mis-import-log.php",
+      "sha256": "d88fc8768856a58328d1dca47269a3a5264f2ab23499fe2b2f35b59e12f66eea"
+    },
+    {
+      "path": "includes/class-sn-mis-jobs.php",
+      "sha256": "cda948fd0f9d96ebb24e70877f143bb55c927263176b695d30f919af07244d6a"
+    },
+    {
+      "path": "includes/class-sn-mis-read-model.php",
+      "sha256": "2c717e3800a4cb68852c55fb65d1e7d6fc4acbe88abd717744ea582e62e4a6d5"
+    },
+    {
+      "path": "includes/class-sn-mis-service.php",
+      "sha256": "5f9829277aba7e97253a9bb8b112da4633337bc5ab61b2acf2038f208ca16f87"
+    },
+    {
+      "path": "includes/class-sn-mis-setup.php",
+      "sha256": "85e0275a9f679d9d939f77e91f7f81f79bcac8c94a4d7bdc6d626beb0afc79e1"
+    },
+    {
+      "path": "includes/class-sn-mis-xlsx.php",
+      "sha256": "f4d3c69f25e4ad879ad27033e2b1bc1505d2f3dc3e2bb46b53dd4ba55f690478"
+    },
+    {
+      "path": "includes/class-sn-operations-execution.php",
+      "sha256": "f5cf666e56a27706c084b2d8e7f83210759840fcab52347bfd3d4fb561db81bd"
+    },
+    {
+      "path": "includes/class-sn-operations-flow.php",
+      "sha256": "d6a3328cc6919c77f9001fec8013ad6aba9a0b22acc6eb8d9b5fc39c26428204"
+    },
+    {
+      "path": "includes/class-sn-patra-plus-api.php",
+      "sha256": "618b60e923902d253bdaf9b5d2c490c29c4c13f6f11056ac017163102b511e8a"
+    },
+    {
+      "path": "includes/class-sn-patra-plus-records.php",
+      "sha256": "579d1cacca3957151156e31246e9a450573a2bace29a7fc313f837e6bcbf42f2"
+    },
+    {
+      "path": "includes/class-sn-payment-batch.php",
+      "sha256": "a369c2dec96926e66cfaacc7c0d61fbcccdf1716904f566b3acb3a2ca19bcc07"
+    },
+    {
+      "path": "includes/class-sn-payment-gateway-guard.php",
+      "sha256": "ca6be179d40aa3662e708e112e84a8379ba5836152044f3d4705a147883cbea0"
+    },
+    {
+      "path": "includes/class-sn-payment-management-state.php",
+      "sha256": "548b70c1168b685b43be102a494f69059977d3c8734c1e10d5cb2258e3f66ae8"
+    },
+    {
+      "path": "includes/class-sn-payment-tracking.php",
+      "sha256": "30c91d0fff72a2d663eb7d846a8fbfb2b119577cd83ee624c5208056f30cfb34"
+    },
+    {
+      "path": "includes/class-sn-payment-transactions.php",
+      "sha256": "6064f703ad0b4dc7011e07bcbf195b54fabd3c231832a3bf2865baa00869cde2"
+    },
+    {
+      "path": "includes/class-sn-plugin.php",
+      "sha256": "e1edfaf1b24e75fdf54b7a88724e69ab6da461f6c7e39df6cc57cd1ffb839ca8"
+    },
+    {
+      "path": "includes/class-sn-plus-api-contract.php",
+      "sha256": "4524af729d9a9292330c76134e7c2243eb1dde511858946160bb92fb073155f3"
+    },
+    {
+      "path": "includes/class-sn-plus-api.php",
+      "sha256": "35adafb720142bdf2e5fd0b88a09e7a8083cef61c1cca5981097a1636ebd4613"
+    },
+    {
+      "path": "includes/class-sn-plus-invoice-editor.php",
+      "sha256": "e57bb43ff5e0e90f1ad2916497f703f3eee6cae33980c596ecfb322a66a64796"
+    },
+    {
+      "path": "includes/class-sn-product-card-sync.php",
+      "sha256": "fd34e77193f2455fca3b4f0341c07f63aeb71ef98f64a6187e76ca197170a6a5"
+    },
+    {
+      "path": "includes/class-sn-product-flow.php",
+      "sha256": "31e88a91c134699c11592e41d9637769eab47df876a0bc9e741039d2dd33d113"
+    },
+    {
+      "path": "includes/class-sn-projects.php",
+      "sha256": "23357851fbe503e5d9bd8f826490afe38080a16d5f9e390fbaa60e733232de54"
+    },
+    {
+      "path": "includes/class-sn-purpose-commission.php",
+      "sha256": "e478d09198e00285a32f29ad57a1b105a4b3bdae1d945cc5a42ebd8245684800"
+    },
+    {
+      "path": "includes/class-sn-receipt-review.php",
+      "sha256": "b827ba7c36efb1dfa6241775796c6457846222ceb85ec05633c72b1aa0b86a54"
+    },
+    {
+      "path": "includes/class-sn-sales-catalog.php",
+      "sha256": "a724bcf9f3f6d8a381838b4e7fa32c75ff24666fb8eef1270f8a627304ede2d7"
+    },
+    {
+      "path": "includes/class-sn-scope-service.php",
+      "sha256": "f5ae819b264a279d953eaaac5cc0dd84ae5fae666219af529244d3298cb4ca97"
+    },
+    {
+      "path": "includes/class-sn-seller-flow.php",
+      "sha256": "a96fa05e6886f2142dc2bb5a089c6466870c3580fd46ad4055291a1625eab981"
+    },
+    {
+      "path": "includes/class-sn-sms.php",
+      "sha256": "352ed558860492e4002fcb1297723997de92d7e9e2e406456b4eede7d9474923"
+    },
+    {
+      "path": "includes/class-sn-subscription-form.php",
+      "sha256": "1099229b08d83b3d8329cdc1205a7b7694fa6da51df4e2e871612dd7f0d3e037"
+    },
+    {
+      "path": "includes/class-sn-subscription-plus.php",
+      "sha256": "6c2c35bc71ef0d8ccdd2e31779a66ac78bc28519a93161759eeb5dbd024d2314"
+    },
+    {
+      "path": "includes/class-sn-support-console.php",
+      "sha256": "c9a1868d7ff961b4ba0b24a35c9dd02be24aec5e54f318917b5f7300f8862439"
+    },
+    {
+      "path": "includes/class-sn-upgrade-importer.php",
+      "sha256": "220fc9a2a594fb23297150dd8a792b7543c4a9e206c8edfa9ae05497980069c4"
+    },
+    {
+      "path": "includes/reports/class-sn-invoice-financial-report.php",
+      "sha256": "0efe4573bae1bcdf40699e5c4d63149c83734ada5f48f1a9a980bc52e20dd453"
+    },
+    {
+      "path": "includes/reports/class-sn-report-executive.php",
+      "sha256": "02dbab2f81e4f7de618aadcc83e34e23fa7ccd2063fb4abeb4a3a9f4d96287f3"
+    },
+    {
+      "path": "includes/reports/class-sn-report-service.php",
+      "sha256": "f3b4ee53255f10221a00717ea2d49c1f942fb34f7aeec912b9cf51ab6ea09f36"
+    },
+    {
+      "path": "includes/trait-sn-dot-invoice-ledger.php",
+      "sha256": "b6bac8eec8fca6e4cf853d904d069a079b94fa35280b641bbefca3159f108d43"
+    },
+    {
+      "path": "includes/trait-sn-mis-classic.php",
+      "sha256": "afe04517029431b379bac46da84c685609205090594ebe44c773cd065c230f40"
+    },
+    {
+      "path": "includes/trait-sn-mis-experience.php",
+      "sha256": "54a9f2033a616b942bcd10c1bbf2c71bf1b578c11cd374173018e472c10dfa6d"
+    },
+    {
+      "path": "includes/trait-sn-mis-extras.php",
+      "sha256": "bad91d2e52b7a147ba4b443c7c545125af6a11962d02dddc9d7146c7b47328b7"
+    },
+    {
+      "path": "includes/trait-sn-mis-management.php",
+      "sha256": "3ed6ec841f9ae30b13807534b9d69cf40ba90b7a5959891339f63e3a477e77a0"
+    },
+    {
+      "path": "includes/trait-sn-mis-portal.php",
+      "sha256": "b7c041de8db2208c9a6876b1b75fcdcca6cde7d09356e319648bb40407071c81"
+    },
+    {
+      "path": "includes/trait-sn-mis-transport.php",
+      "sha256": "488e6158ebc00c3f849f247bfbbabdc23efc6463b78e9dbe77642b89b008faeb"
+    },
+    {
+      "path": "includes/trait-sn-mis-user-tools.php",
+      "sha256": "89c6561ea37b485e90764d6bfed893961646b5c2bd6b75cb851577f9e46d94d1"
+    },
+    {
+      "path": "includes/trait-sn-sales-branches.php",
+      "sha256": "27c8139b8035b6140fc5aa40376eff0ebfdf4f74795d22bb5fa1fdcea3361bab"
+    },
+    {
+      "path": "sales-network.php",
+      "sha256": "278964c95055913a436d7e51e6d193953941d5782b9c0a72a5d9827376013909"
+    },
+    {
+      "path": "templates/admin-patra-console.php",
+      "sha256": "19a2bf0d837f547d26f0618a9fd96be0603698372f6becab9f7bc1c811be819a"
+    },
+    {
+      "path": "templates/mis-portal.php",
+      "sha256": "50d0c28e4a9fe9517d140aac38436bd66080505c7df35c8b72754b0924e7e23a"
+    }
+  ],
+  "changed_paths": [
+    ".github/workflows/ci.yml",
+    "assets/js/payment-transactions.js",
+    "assets/js/public-converter.js",
+    "assets/js/public-manager.js",
+    "assets/js/receipt-review.js",
+    "assets/js/unified-invoice-payments.js",
+    "docs/modules/INVOICES.md",
+    "docs/tasks/STAGE_IDENTIFIERS_250.md",
+    "includes/class-sn-payment-transactions.php",
+    "includes/class-sn-plugin.php",
+    "sales-network.php",
+    "scripts/fast_track_ci.py",
+    "scripts/invoice_merge_ci.py",
+    "scripts/stage_identifiers_ci.py",
+    "scripts/stage_identifiers_profile.json",
+    "scripts/test-hr-integration.sh",
+    "scripts/test-invoice-merge.py",
+    "scripts/test-invoice-reporting.sh",
+    "scripts/test-payment-tracking.sh",
+    "scripts/test-prepayment-edit.sh",
+    "tests/fast_track/test_stage_identifiers_ci.py",
+    "tests/hr/browser.cjs",
+    "tests/hr/ci-code-state.php",
+    "tests/hr/ci-mis-bootstrap.php",
+    "tests/hr/native-support.php",
+    "tests/invoice-merge/native.php",
+    "tests/payments/finance-capacity-ui.cjs",
+    "tests/payments/gateway-manual-browser.cjs",
+    "tests/payments/gateway-manual-native.php",
+    "tests/payments/gateway-manual-race.php",
+    "tests/payments/gateway-manual-races.py",
+    "tests/payments/integration/verify.php",
+    "tests/payments/stage-case-native.php",
+    "tests/payments/stage-identifiers-browser.cjs",
+    "tests/payments/stage-identifiers-ci-browser.cjs",
+    "tests/payments/stage-identifiers-native.php",
+    "tests/payments/stage-identifiers.php",
+    "tests/payments/stage-visibility-ci-browser.cjs",
+    "tests/payments/staged-gateway-races.py",
+    "tests/payments/staged-gateway-ui.cjs",
+    "tests/payments/traceability-ci-browser.cjs",
+    "tests/payments/traceability-lifecycle.php",
+    "tests/payments/traceability-lifecycle.py",
+    "tests/payments/traceability-native.php",
+    "tests/payments/traceability-processes.py",
+    "tests/products/ci-browser.cjs",
+    "tests/products/gateway-catalog-browser.cjs",
+    "tests/products/gateway-catalog-ci-browser.cjs",
+    "tests/products/native-product-settings.php",
+    "tests/products/product-settings-browser.cjs",
+    "tests/products/product-sms-race.php",
+    "tests/products/product-sms-races.py",
+    "tests/reporting/invoice-financial-browser.cjs"
+  ],
+  "validation_files": {
+    ".github/workflows/ci.yml": "caf119b6b3b005c7412622fa0209251fce89a819642a50a2a5e1230b22ce21a2",
+    ".github/workflows/finance-integration.yml": "4879ffed1d9d964252e06eabcb2360dfab6cf60741e8c42ab7d8da013cb14f5e",
+    "scripts/fast_track_ci.py": "c7eaee27176b0d4a202011c6458a9aadfad144baaaa2accdbaedcbd4b8a6352e",
+    "scripts/invoice_merge_ci.py": "adfa5312c2a6a71386a0d5601f7bd27747bf9da1c634d4584fdd84364d24651e",
+    "scripts/risk_report.py": "dc89c7db855c957242415f62e14162681fe03b9adc1707b3d840e6f3de4cf185",
+    "scripts/stage_case_ci.py": "1402dd20fde87dca92e25b055d36cb3be418e1dba478255058ba85eccf4b8c3a",
+    "scripts/stage_case_profile.json": "464d2702329be4f09d219b2ee2b1fcddccf4b97dd6655c8768eecc320a118ad2",
+    "scripts/stage_identifiers_ci.py": "7e24cb2dcef09ed8fb5c274c5df9e8972621917e9ecdb40e15ce5a4f59022002",
+    "scripts/stage_visibility_ci.py": "31814505c344ad6bdbbe36ad94cbea490ec60337f24f0f94269aa5ec999c48ff",
+    "scripts/test-finance-integration.sh": "c9212d47fd8bb1446380cb4c9b95cabf990e4551d9afc101ac5afdb57cc5e98c",
+    "scripts/test-hr-integration.sh": "11812a8532f0d134ec0e96c5ba04ae36590403d93e2ef14430460fc4c6d7c801",
+    "scripts/test-invoice-merge.py": "3ece145f110210d4b883c4ad5004d8ad6de1f063d0e2aeee4b7ffea9dce22666",
+    "scripts/test-invoice-reporting.sh": "f456b66595c7e2021f689383649202dc3d4d0740cc2c4e8e6218ec6ff70e557f",
+    "scripts/test-payment-tracking.sh": "44109d38c1ef397ebf7861e5c7ad6c747bbb1ffe73d398f0d6dadea3047667ea",
+    "scripts/test-prepayment-edit.sh": "001abd5860b0ec5cfedbeae43604aa6b31f99eaa894f910ac52358cb1516a6b7",
+    "scripts/traceability_ci.py": "64365c9263915a7bfd61162eabc9f389b4e7d322a3f789f69c8b099d9526952e",
+    "tests/fast_track/test_invoice_merge_ci.py": "68a38b18d70626622ae48df95def2a644389b52a1ca55571d89fe45d28309444",
+    "tests/fast_track/test_risk_report.py": "01b04134754119a77c9ab41160579ba5b0f88c8181392805801703d0a37f525c",
+    "tests/fast_track/test_stage_case_ci.py": "dc88f23242e368e721cfd14e50ab480475d28209797a5caa0c0a952a8055de06",
+    "tests/fast_track/test_stage_identifiers_ci.py": "f53453367534f8a6dcfd173c173c20544911f01297fef1943cd77e2fea667084",
+    "tests/fast_track/test_stage_visibility_ci.py": "625df7b502e2c442afadecb3d2e41afdea3dbc26be7eeac02c573adaf21283f1",
+    "tests/fast_track/test_traceability_ci.py": "1094577e13e4d1fdb65c4aba5cd3e6428b665291352eddc807ee7d6eef19db50",
+    "tests/hr/browser.cjs": "15197a4d30688a12367390cde7465a383a9ebec857eef7df1da83a5b2c34e230",
+    "tests/hr/ci-code-state.php": "41808f67dbe2da2fc2d37fb93ab988b9c89fc1c05aa72f492df34f8adeb001fd",
+    "tests/hr/ci-mis-bootstrap.php": "468a5d942c409a2b5fedf4ab9b45d682cc721dceea630af84c004039ddae222a",
+    "tests/hr/native-support.php": "66890d4db9bb3de769d522a89097c693c375c09658a26db89f66c881227f14f1",
+    "tests/invoice-merge/browser.cjs": "b201bef9a9d428103dd2b3d0655161adff747bb021cce987bc9e9616c6c5606f",
+    "tests/invoice-merge/fixtures.php": "2e90074db6467692e144245186702a3b5a2894f4aa2e588c3f9a115ce98d34cf",
+    "tests/invoice-merge/http-fixture.php": "eb094709239d23baccb18dd3b520236d399e0b297bb483dd3d479d35dd9b97f7",
+    "tests/invoice-merge/native.php": "7323a49325255dd0f294c2edec12f49aba56f7ec6966184cbd3127750f0368cd",
+    "tests/invoice-merge/projection.php": "56d35e861d66668c31307a6cc19d1bc465c89329bc83d8f1a8cb039d3d268071",
+    "tests/payments/finance-capacity-ui.cjs": "6097326168a4d181f519a839d3dd0caa5558b6ce991101e5865494e45fbd6f0b",
+    "tests/payments/finance-query-native.php": "301159cdd6fc8a0779ab5f3d7356e06dca8068f16280cfa2fc156f91b7540c69",
+    "tests/payments/gateway-manual-browser.cjs": "789ae6f8f1d05e8c8c5550c2187f5011c31c32bd2338837862a1db06052b6983",
+    "tests/payments/gateway-manual-native.php": "0ab58bd3b98bf29f19b8b793b98f86aa4be9fcbd05abe4d2b88e6f0f3640fcfb",
+    "tests/payments/gateway-manual-race.php": "fe9ef45f64160d00678240e97242e252656a789bc64da052f5d649391a3f0b04",
+    "tests/payments/gateway-manual-races.py": "419c2d8c3ed012b98836210c97fac86c58de76d836cd2b4dd75129c7d01090cd",
+    "tests/payments/integration/verify.php": "367a4958b4871391a8853317c2588eab6f16f495824ad3c694d7a306b6029678",
+    "tests/payments/stage-case-browser.cjs": "d9c017243a114be58c01d92f69de93853a3f992d5db394217998dca40b01ccb2",
+    "tests/payments/stage-case-native.php": "25b951eddc73639eb1f1bf5dcdbeab65a0dd38ac3089d034f6ed99eec21cacc2",
+    "tests/payments/stage-case.php": "15c9972b1e3858f211a2ee18a2447158848b4231ca1384b03330c5d753f1f08e",
+    "tests/payments/stage-identifiers-browser.cjs": "0903d25adbb0a3b8b108338f85d5a9c0500ea92491324fbf28285b7c8a2bd4da",
+    "tests/payments/stage-identifiers-ci-browser.cjs": "0db705908aa29978f48d8dbbfbc9f118519df563b8f9100ef5e988bc886404ac",
+    "tests/payments/stage-identifiers-native.php": "0a86f59d901a43811cb94a202c4ede60240a099192d2b4c5c4f309cf2f7de138",
+    "tests/payments/stage-identifiers.php": "fac0f415db4556672eaafa7dd857c7ee6ef55cb2a3e61919f1530f41a2a1b4ab",
+    "tests/payments/stage-visibility-browser.cjs": "088c8ad056edad3743330bab1c6a08128c7c9dd339567f9da0123e7416d56115",
+    "tests/payments/stage-visibility-ci-browser.cjs": "eba0a14a32d187efed9211c330121746deb161036d2097c9af49848cd712c1d5",
+    "tests/payments/staged-gateway-races.py": "65e82be821f8308ef794cfe6c23a8916ee637e85d6832b53920467b5f12456ab",
+    "tests/payments/staged-gateway-ui.cjs": "36385500d0aa03d6c87df9fca64ebc8e059c7d003401df8350cc2effa1173a57",
+    "tests/payments/traceability-ci-browser.cjs": "13dfae957da6343042dbc9c2924ce64eeb09dc96d547c88741b3863cbe2db549",
+    "tests/payments/traceability-lifecycle.php": "ffa19cd52f0339d49ce8cfce0af928c840f9242cbd3a9394ef9665289d0c13bd",
+    "tests/payments/traceability-lifecycle.py": "3a0a0eef33bd94fe09fe3a5e86feb50fbe2a17045d8e0c95b7b27abbaf363062",
+    "tests/payments/traceability-processes.py": "869d76656d6efe9af824758daf362c5e0d174cf34c1d663123e1b1fc39380f25",
+    "tests/products/ci-browser.cjs": "13ec5e13971c79fac0e5074bdb9606b386a08b646718be1bf5ee9a211e9a115f",
+    "tests/products/gateway-catalog-ci-browser.cjs": "b22a79aaf144c2acb976279557ca1d2dd6c64f90caf39128f16b9afa0229292a",
+    "tests/products/native-product-settings.php": "37e56fdc04eba8e608242db08e6d26f1f5d4847212204d34b1bda576cbd268ec",
+    "tests/products/product-settings-browser.cjs": "69fe8f3941bc5a5b05cf7165ad8f0491c133bfe514ff88e59addff04be959967",
+    "tests/products/product-sms-race.php": "d17a8fab8718742ba8bd904c5b84de4dee017254e0c31762da7cd2a8c88da2bd",
+    "tests/products/product-sms-races.py": "e88abdb4ba614f632b9fc21e53ffc8b717d92ae123b19c3b03f26012c7eb804d",
+    "tests/reporting/invoice-financial-browser.cjs": "e994bdc6a87e8ff557a846b2551315c5598f82ce550f6ef4f22899414f493fdf",
+    "tests/products/gateway-catalog-browser.cjs": "f16c675ad423c54af5479727b2b4d55216fc73d085abfb2692f1fd80df7b1b92"
+  }
+}

@@ -68,7 +68,7 @@ $overview=$call($dot,'staged_conversion_overview_rows',$case(),[]);hr239_ok(coun
 wp_set_current_user($admin);
 $tx=[];foreach([$p1=>1,$p2=>1,$p3=>2]as$payment_id=>$number){$tx[]=['trackId'=>(string)$payment_id,'orderId'=>$code,'amount'=>100,'status'=>'1','_source'=>'local','_invoice'=>array_merge((array)$invoice(),['payment_row_id'=>$payment_id,'trace_stage_no'=>$number])];}
 $export=$call($plugin,'sn_zibal_build_finance_export_rows',$tx);hr239_ok(array_column($export,28)===$refs&&array_column($export,29)===['1','1','2'],'gateway export keeps each payment identity even when invoice code repeats');
-$remote=$call($plugin,'sn_zibal_build_finance_export_rows',[['trackId'=>'999999','orderId'=>$code,'amount'=>1,'status'=>'1']]);hr239_ok($remote[0][28]===''&&$remote[0][29]===''&&$remote[0][31]==='2','unmatched provider row never borrows another receipt or current stage');
+$remote=$call($plugin,'sn_zibal_build_finance_export_rows',[['trackId'=>'999999','orderId'=>$code,'amount'=>1,'status'=>'1']]);hr239_ok($remote[0][28]===''&&$remote[0][29]===''&&$remote[0][31]===''&&$remote[0][12]===''&&$remote[0][33]===''&&$remote[0][34]==='','unmatched provider row never borrows another receipt or current stage');
 $filters=['seller_id'=>$seller,'q'=>$code,'status'=>'','date_from'=>'','date_to'=>'','pay_method'=>'','product_type'=>''];
 $csv=$call($plugin,'sn_export_report_rows','payments',$filters,100);
 hr239_ok(count($csv)===3&&array_reverse(array_column($csv,'transaction_code'))===$refs,'payment CSV groups the three receipts by their actual invoice code');

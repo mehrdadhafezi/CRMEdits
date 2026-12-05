@@ -3026,28 +3026,31 @@ class SN_Plugin
 					$write(array_merge($identity,array_map(static fn($key) => $g[$key],['invoice_count','pre_invoice_count','paid_count','paying_customers','transaction_count','confirmed_count','total_amount','confirmed_amount','pending_amount','active_remaining_amount','closed_remaining_amount','online_amount','card_amount','other_amount','unapplied_amount','discrepancy_count'])),range(count($identity),count($identity)+15));
 				}
 			} elseif ($view==='payments') {
-				$write(['شناسه تراکنش','شناسه فاکتور','کد فاکتور ثبت‌شده','مشتری','موبایل','شناسه فروشنده','فروشنده','شماره مرحله','مبلغ مرحله (تومان؛ غیرقابل جمع بین ردیف‌ها)','مبلغ همین تراکنش (تومان)','وضعیت تراکنش','روش انتقال وجه','مسیر ثبت','نوع رکورد','زمان ثبت','زمان آخرین تغییر']);
+				$write(['شناسه تراکنش','شناسه فاکتور','کد فاکتور ثبت‌شده','مشتری','موبایل','شناسه فروشنده','فروشنده','شماره مرحله','مبلغ مرحله (تومان؛ غیرقابل جمع بین ردیف‌ها)','مبلغ همین تراکنش (تومان)','وضعیت تراکنش','روش انتقال وجه','مسیر ثبت','نوع رکورد','زمان ثبت','زمان آخرین تغییر','کد مرحلهٔ همین تراکنش؛ نمایشی','شماره سفارش ثبت‌شدهٔ درگاه','شاهد شماره سفارش']);
 				$after = 0;
 				do {
 					$batch = $report->payments($where,$args,$after);
+                    $batch=$this->sn_payment_trace_export_rows($batch);
 					foreach ($batch as $r) {
 						$label = SN_Invoice_Financial_Report::status_label((string)$r['status']);
 						if ($r['is_gateway'] && $r['status']==='pending') { $label = 'درخواست درگاه؛ واریز تأیید نشده'; }
                         $stage_only=($r['event_kind']??'')==='stage_approval';
-						$write([$stage_only?$r['event_key']:'PAY-'.$r['id'],$r['invoice_id'],$r['invoice_code'],$r['customer_name'],$r['customer_phone'],$r['seller_id'],$chain_map[(int)$r['seller_id']]['seller_name'] ?? '—',$r['payment_stage_no'],$r['stage_amount'] ?? '',$r['amount'],$label,SN_Invoice_Financial_Report::method_label((string)$r['pay_method']),SN_Invoice_Financial_Report::source_label((string)$r['payment_source']),$stage_only?'تأیید اداری مرحله؛ بدون ردیف پرداخت':($r['is_gateway'] ? 'رکورد درگاه' : 'واریز ثبت‌شده'),SN_Helpers::gregorian_to_jalali_date((string)$r['created_at']),SN_Helpers::gregorian_to_jalali_date((string)$r['updated_at'])],[7,8,9]);
+						$write([$stage_only?$r['event_key']:'PAY-'.$r['id'],$r['invoice_id'],$r['invoice_code'],$r['customer_name'],$r['customer_phone'],$r['seller_id'],$chain_map[(int)$r['seller_id']]['seller_name'] ?? '—',$r['payment_stage_no'],$r['stage_amount'] ?? '',$r['amount'],$label,SN_Invoice_Financial_Report::method_label((string)$r['pay_method']),SN_Invoice_Financial_Report::source_label((string)$r['payment_source']),$stage_only?'تأیید اداری مرحله؛ بدون ردیف پرداخت':($r['is_gateway'] ? 'رکورد درگاه' : 'واریز ثبت‌شده'),SN_Helpers::gregorian_to_jalali_date((string)$r['created_at']),SN_Helpers::gregorian_to_jalali_date((string)$r['updated_at']),$r['stage_invoice_code'],$r['gateway_order_id'],$r['is_gateway']?$r['gateway_order_evidence_label']:''],[7,8,9]);
 						$after = (int)($r['merge_cursor']??$r['id']);
 					}
 				} while (count($batch)===200);
 			} else {
-				$write(['ID','کد فاکتور ثبت‌شده','مشتری','موبایل','استان','شهر','محصول','مبلغ فاکتور (تومان)','فروشنده','سرپرست','سرپرست ارشد','مدیر فروش','معاونت','وضعیت پیگیری/فرآیند','وضعیت پرداخت ثبت‌شده','روش پرداخت ثبت‌شده فاکتور','تاریخ پرداخت','تاریخ ایجاد','شعبه فعلی','مرحله پرداخت','وضعیت سند ثبت‌شده','وضعیت مالی دفتر','وضعیت تسویه براساس دفتر','دریافتی تأییدشده (تومان)','در انتظار بررسی مالی (تومان)','مانده طبق دفتر (تومان)','تعداد واریزی ثبت‌شده','تعداد واریزی تأییدشده','دریافت آنلاین (تومان)','دریافت کارت‌به‌کارت (تومان)','دریافت با روش دیگر یا نامشخص (تومان)','پرداخت درگاه نیازمند ثبت یا تطبیق (تومان)','مبلغ پرداخت‌شده ذخیره‌شده فاکتور (تومان)','اختلاف فاکتور با دفتر (تومان)','کد خرید مرجع (ممکن است مشترک باشد)']);
+				$write(['ID','کد فاکتور ثبت‌شده','مشتری','موبایل','استان','شهر','محصول','مبلغ فاکتور (تومان)','فروشنده','سرپرست','سرپرست ارشد','مدیر فروش','معاونت','وضعیت پیگیری/فرآیند','وضعیت پرداخت ثبت‌شده','روش پرداخت ثبت‌شده فاکتور','تاریخ پرداخت','تاریخ ایجاد','شعبه فعلی','مرحله پرداخت','وضعیت سند ثبت‌شده','وضعیت مالی دفتر','وضعیت تسویه براساس دفتر','دریافتی تأییدشده (تومان)','در انتظار بررسی مالی (تومان)','مانده طبق دفتر (تومان)','تعداد واریزی ثبت‌شده','تعداد واریزی تأییدشده','دریافت آنلاین (تومان)','دریافت کارت‌به‌کارت (تومان)','دریافت با روش دیگر یا نامشخص (تومان)','پرداخت درگاه نیازمند ثبت یا تطبیق (تومان)','مبلغ پرداخت‌شده ذخیره‌شده فاکتور (تومان)','اختلاف فاکتور با دفتر (تومان)','کد خرید مرجع (ممکن است مشترک باشد)','شماره مرحلهٔ جاری فاکتور','کد مرحلهٔ جاری فاکتور؛ نمایشی']);
 				$after = 0;
 				do {
 					$batch = $report->invoices($where,$args,$after);
 					$item_labels = $report->item_labels(array_column($batch,'id'));
 					$references = class_exists('SN_Dot_Flow') ? SN_Dot_Flow::instance()->conversion_invoice_references(array_column($batch,'id')) : [];
+                    $identities=SN_Payment_Transactions::stage_history($batch);
 					foreach ($batch as $r) {
 						$c = $chain_map[(int)$r['seller_id']] ?? [];
-						$write([$r['id'],$r['invoice_code'],$r['customer_name'],$r['customer_phone'],$r['province'],$r['city'],($item_labels[(int)$r['id']] ?? ((int)$r['product_id']>0 ? (string)get_the_title((int)$r['product_id']) : '—')),$r['total_amount'],$c['seller_name'] ?? '—',$c['supervisor_name'] ?? '',$c['senior_supervisor_name'] ?? '',$c['sales_manager_name'] ?? '',$c['deputy_name'] ?? '',SN_Invoice_Financial_Report::status_label((string)$r['status']),SN_Invoice_Financial_Report::status_label((string)$r['payment_status']),SN_Invoice_Financial_Report::method_label((string)$r['pay_method']),$r['paid_at'] ?? '',$r['created_at'],$this->sn_sales_branch_csv_label($branch_map,(int)$r['seller_id']),$references[(int)$r['id']]['stage_no'] ?? $r['current_payment_stage'],SN_Invoice_Financial_Report::status_label((string)$r['invoice_status']),SN_Invoice_Financial_Report::finance_label($r),SN_Invoice_Financial_Report::settlement($r),$r['confirmed_amount'],$r['pending_amount'],$r['remaining_amount'],$r['transaction_count'],$r['confirmed_count'],$r['online_amount'],$r['card_amount'],$r['other_amount'],$r['unapplied_amount'],$r['stored_paid_amount'],$r['discrepancy_amount'],$references[(int)$r['id']]['invoice_code'] ?? $r['invoice_code']],[7,19,23,24,25,26,27,28,29,30,31,32,33]);
+                        $identity=SN_Payment_Transactions::invoice_identity($r,$identities[(int)$r['id']]??[]);
+						$write([$r['id'],$r['invoice_code'],$r['customer_name'],$r['customer_phone'],$r['province'],$r['city'],($item_labels[(int)$r['id']] ?? ((int)$r['product_id']>0 ? (string)get_the_title((int)$r['product_id']) : '—')),$r['total_amount'],$c['seller_name'] ?? '—',$c['supervisor_name'] ?? '',$c['senior_supervisor_name'] ?? '',$c['sales_manager_name'] ?? '',$c['deputy_name'] ?? '',SN_Invoice_Financial_Report::status_label((string)$r['status']),SN_Invoice_Financial_Report::status_label((string)$r['payment_status']),SN_Invoice_Financial_Report::method_label((string)$r['pay_method']),$r['paid_at'] ?? '',$r['created_at'],$this->sn_sales_branch_csv_label($branch_map,(int)$r['seller_id']),$references[(int)$r['id']]['stage_no'] ?? $r['current_payment_stage'],SN_Invoice_Financial_Report::status_label((string)$r['invoice_status']),SN_Invoice_Financial_Report::finance_label($r),SN_Invoice_Financial_Report::settlement($r),$r['confirmed_amount'],$r['pending_amount'],$r['remaining_amount'],$r['transaction_count'],$r['confirmed_count'],$r['online_amount'],$r['card_amount'],$r['other_amount'],$r['unapplied_amount'],$r['stored_paid_amount'],$r['discrepancy_amount'],$references[(int)$r['id']]['invoice_code'] ?? $r['invoice_code'],$identity['current_stage_no'],$identity['current_stage_invoice_code']],[7,19,23,24,25,26,27,28,29,30,31,32,33]);
 						$after = (int)$r['id'];
 					}
 				} while (count($batch)===200);
@@ -31727,6 +31730,8 @@ class SN_Plugin
 					'stage_reference' => ['label' => 'شناسه مرحله', 'excel_text' => true],
 					'stage_count' => ['label' => 'تعداد مراحل ثبت‌شده', 'excel_text' => true],
 					'trace_status' => ['label' => 'تطبیق تراکنش', 'excel_text' => true],
+                    'registered_invoice_code' => ['label'=>'کد فاکتور ثبت‌شده','excel_text'=>true],
+                    'stage_invoice_code' => ['label'=>'کد مرحلهٔ تراکنش؛ نمایشی','excel_text'=>true],
 				];
 			}
 
@@ -31942,12 +31947,11 @@ class SN_Plugin
 				$found = [];
 				$walk = function ($node) use (&$walk, &$found): void {
 					if (! is_array($node)) { return; }
-					$track = $this->sn_zibal_report_find_scalar($node, ['trackId','track_id','transactionId','transaction_id'], false);
-					$order = $this->sn_zibal_report_find_scalar($node, ['orderId','order_id','transactionOrderId','transaction_order_id'], false);
-					$amount = $this->sn_zibal_report_find_scalar($node, ['amount'], false);
+					$track = $this->sn_zibal_report_find_scalar($node, ['trackId','track_id','transactionId','transaction_id'], false, true);
+					$order = $this->sn_zibal_report_find_scalar($node, ['orderId','order_id','transactionOrderId','transaction_order_id'], false, true);
+					$amount = $this->sn_zibal_report_find_scalar($node, ['amount'], false, true);
 					if ($track !== '' && ($order !== '' || $amount !== '')) {
-						$key = (string) $track;
-						$found[$key] = $node;
+						$found[] = $node;
 						return;
 					}
 					foreach ($node as $child) {
@@ -31963,20 +31967,20 @@ class SN_Plugin
 				return strtolower((string) preg_replace('/[^a-z0-9]/i', '', $key));
 			}
 
-			private function sn_zibal_report_find_scalar(array $node, array $aliases, bool $recursive = true): string
+			private function sn_zibal_report_find_scalar(array $node, array $aliases, bool $recursive = true, bool $exact = false): string
 			{
 				$wanted = [];
 				foreach ($aliases as $alias) { $wanted[$this->sn_zibal_report_normalize_key((string) $alias)] = true; }
 				foreach ($node as $key => $value) {
 					if (! is_scalar($value) && $value !== null) { continue; }
 					if (isset($wanted[$this->sn_zibal_report_normalize_key((string) $key)])) {
-						return trim((string) $value);
+						return $exact ? ((is_string($value)||is_int($value)) ? (string)$value : '') : trim((string) $value);
 					}
 				}
 				if ($recursive) {
 					foreach ($node as $value) {
 						if (! is_array($value)) { continue; }
-						$match = $this->sn_zibal_report_find_scalar($value, $aliases, true);
+						$match = $this->sn_zibal_report_find_scalar($value, $aliases, true, $exact);
 						if ($match !== '') { return $match; }
 					}
 				}
@@ -31985,12 +31989,12 @@ class SN_Plugin
 
 			private function sn_zibal_normalize_report_transaction(array $raw): array
 			{
-				$track_id = $this->sn_zibal_report_find_scalar($raw, ['trackId','track_id','transactionId','transaction_id']);
+				$track_id = $this->sn_zibal_report_find_scalar($raw, ['trackId','track_id','transactionId','transaction_id'], true, true);
 				if ($track_id === '') { return []; }
 				return [
 					'trackId' => $track_id,
-					'orderId' => $this->sn_zibal_report_find_scalar($raw, ['orderId','order_id','transactionOrderId','transaction_order_id']),
-					'amount' => $this->sn_zibal_report_find_scalar($raw, ['amount','transactionAmount','paymentAmount']),
+					'orderId' => $this->sn_zibal_report_find_scalar($raw, ['orderId','order_id','transactionOrderId','transaction_order_id'], true, true),
+					'amount' => $this->sn_zibal_report_find_scalar($raw, ['amount','transactionAmount','paymentAmount'], true, true),
 					'paidAt' => $this->sn_zibal_report_find_scalar($raw, ['paidAt','paid_at','paymentDate','payment_date','paidDateTime']),
 					'refNumber' => $this->sn_zibal_report_find_scalar($raw, ['refNumber','ref_number','referenceNumber','reference_number','refId','ref_id']),
 					'description' => $this->sn_zibal_report_find_scalar($raw, ['description','desc']),
@@ -32037,9 +32041,11 @@ class SN_Plugin
 					$track_id = '';
 					if (preg_match('/^zibal:([0-9]+)$/i', $authority, $m)) { $track_id = (string) $m[1]; }
 					if ($track_id === '') { continue; }
+                    $order_identity=SN_Payment_Transactions::gateway_order_identity(['proof_data'=>$row['payment_order_proof']??null]);
+                    $recorded_order=$order_identity['gateway_order_evidence']==='stored' ? $order_identity['gateway_order_id'] : SN_Invoice::stored_gateway_order_id(['proof_data'=>$row['payment_order_proof']??null,'payment_stage_no'=>$row['trace_stage_no']??1],(string)($row['invoice_code']??''));
 					$out[] = [
 						'trackId' => $track_id,
-						'orderId' => SN_Invoice::stored_gateway_order_id(['proof_data'=>$row['payment_order_proof']??null,'payment_stage_no'=>$row['trace_stage_no']??1],(string)($row['invoice_code']??'')),
+						'orderId' => $recorded_order,
 						'amount' => (string) round(((float) ($row['transaction_toman'] ?? 0)) * 10),
 						'paidAt' => (string) (($row['payment_updated_at'] ?? '') ?: ($row['payment_created_at'] ?? '') ?: ($row['paid_at'] ?? '')),
 						'refNumber' => (string) ($row['ref_id'] ?? ''),
@@ -32059,19 +32065,11 @@ class SN_Plugin
 
 			private function sn_zibal_merge_export_transactions(array $report_transactions, array $local_transactions): array
 			{
-				$local_by_track = [];
-				foreach ($local_transactions as $transaction) {
-					$key = trim((string) ($transaction['trackId'] ?? ''));
-					if ($key !== '') { $local_by_track[$key] = $transaction; }
-				}
+                $report_transactions=SN_Payment_Transactions::match_zibal_rows($report_transactions,$local_transactions);
 				$map = [];
 				foreach ($report_transactions as $transaction) {
 					$key = trim((string) ($transaction['trackId'] ?? ''));
 					if ($key === '') { continue; }
-					// Provider rows and every provider field remain authoritative. Only
-					// attach the CRM invoice for enrichment; never add local-only payments.
-					$invoice = $local_by_track[$key]['_invoice'] ?? null;
-					if (is_array($invoice)) { $transaction['_invoice'] = $invoice; }
 					$map[$key] = $transaction;
 				}
 				$merged = array_values($map);
@@ -32276,21 +32274,11 @@ class SN_Plugin
 
 			private function sn_zibal_build_finance_export_rows(array $transactions, string $request_id = ''): array
 			{
-				$order_codes = [];
-				$invoice_by_code = [];
-				foreach ($transactions as $transaction) {
-					if (! empty($transaction['_invoice']) && is_array($transaction['_invoice'])) {
-						$invoice = $transaction['_invoice'];
-						$code = (string) ($invoice['invoice_code'] ?? '');
-						if ($code !== '') { $invoice_by_code[$code] = $invoice; }
-					}
-					$order_code = SN_Invoice::gateway_invoice_code(trim((string) ($transaction['orderId'] ?? '')));
-					if ($order_code !== '' && ! isset($invoice_by_code[$order_code])) { $order_codes[] = $order_code; }
-				}
-				$invoice_by_code = array_replace($this->sn_zibal_invoice_map_by_codes($order_codes), $invoice_by_code);
+                $matched_invoices=[];
+                foreach($transactions as $transaction){if(is_array($transaction['_invoice']??null)){$r=$transaction['_invoice'];$matched_invoices[(int)$r['id']]=$r;}}
 				$seller_ids = [];
 				$invoice_ids = [];
-				foreach ($invoice_by_code as $invoice) {
+				foreach ($matched_invoices as $invoice) {
 					$seller_ids[] = $this->sn_invoice_effective_seller_id_for_admin((array) $invoice);
 					if (! empty($invoice['id'])) { $invoice_ids[] = (int) $invoice['id']; }
 				}
@@ -32319,14 +32307,14 @@ class SN_Plugin
 
 				$rows = [];
 				foreach ($transactions as $transaction) {
-					$order_id = trim((string) ($transaction['orderId'] ?? ''));
+					$order_id = (string) ($transaction['orderId'] ?? '');
                     // A local payment belongs to this row; another payment on the same invoice is not interchangeable.
                     $local = is_array($transaction['_invoice'] ?? null) ? $transaction['_invoice'] : [];
-                    $invoice = $local ?: ($invoice_by_code[SN_Invoice::gateway_invoice_code($order_id)] ?? []);
+                    $invoice = $local;
                     $invoice_id = (int)($invoice['id'] ?? 0);
                     $payment_id = (int)($local['payment_row_id'] ?? 0);
                     $stage_no = (int)($local['trace_stage_no'] ?? 0);
-                    $trace = SN_Payment_Transactions::trace_reference(['payment_id'=>$payment_id,'invoice_id'=>$invoice_id,'stage_no'=>$stage_no], $trace_context[$invoice_id] ?? []);
+                    $trace = SN_Payment_Transactions::trace_reference(['payment_id'=>$payment_id,'invoice_id'=>$invoice_id,'invoice_code'=>(string)($invoice['invoice_code']??''),'stage_no'=>$stage_no], $trace_context[$invoice_id] ?? []);
 					$seller_id = $invoice ? $this->sn_invoice_effective_seller_id_for_admin((array) $invoice) : 0;
 					$chain = $chain_map[$seller_id] ?? [];
 					$rows[] = [
@@ -32362,7 +32350,9 @@ class SN_Plugin
 						$payment_id && $stage_no ? (string)$stage_no : '',
 						$payment_id && $stage_no ? $trace['stage_reference'] : '',
 						$invoice_id ? (string)$trace['stage_count'] : '',
-						$payment_id ? 'تراکنش ثبت‌شده در CRM' : 'درگاه؛ تراکنش محلی تطبیق داده نشده',
+						$payment_id ? 'تراکنش ثبت‌شده در CRM' : (['ambiguous_track'=>'مرجع درگاه مبهم است؛ بدون انتساب به فاکتور','reference_conflict'=>'شماره سفارش یا مبلغ متعارض است؛ بدون انتساب به فاکتور'][$transaction['_match_state']??''] ?? 'درگاه؛ تراکنش محلی تطبیق داده نشده'),
+                        (string)($invoice['invoice_code']??''),
+                        $payment_id ? $trace['stage_invoice_code'] : '',
 					];
 				}
 				return $rows;
@@ -36050,12 +36040,23 @@ class SN_Plugin
             /** Append references after the caller's authorization/filtering. No financial writes. */
             private function sn_payment_trace_export_rows(array $rows): array
             {
+                // Only exact, already-authorized physical payment IDs; never invoice/purchase prefixes.
+                global $wpdb;$proof_ids=[];$proofs=[];
+                foreach($rows as $record){$pid=(int)($record['payment_id']??$record['id']??0);if($pid>0 && !empty($record['is_gateway']) && !array_key_exists('proof_data',$record))$proof_ids[]=$pid;}
+                foreach(array_chunk(array_values(array_unique($proof_ids)),500) as $ids){
+                    $marks=implode(',',array_fill(0,count($ids),'%d'));
+                    $found=$wpdb->get_results($wpdb->prepare("SELECT id,proof_data FROM {$wpdb->prefix}sn_payments WHERE id IN ({$marks})",...$ids),ARRAY_A);
+                    if($wpdb->last_error!=='' || !is_array($found))throw new RuntimeException('خواندن شاهد شماره سفارش کامل نشد.');
+                    foreach($found as $record)$proofs[(int)$record['id']]=$record['proof_data'];
+                }
                 $context = SN_Payment_Transactions::trace_context(array_map(static fn($r)=>(int)($r['original_invoice_id']??$r['invoice_id']),$rows));
                 foreach ($rows as &$row) {
                     $original_id=(int)($row['original_invoice_id']??$row['invoice_id']??0);
                     $trace=$row;$trace['invoice_id']=$original_id;
+                    $pid=(int)($row['payment_id']??$row['id']??0);if(array_key_exists($pid,$proofs))$trace['proof_data']=$proofs[$pid];
                     if(isset($row['original_invoice_id'])){global $wpdb;$trace['invoice_code']=(string)$wpdb->get_var($wpdb->prepare("SELECT invoice_code FROM {$wpdb->prefix}sn_invoices WHERE id=%d",$original_id));}
                     $row = array_merge($row, SN_Payment_Transactions::trace_reference($trace, $context[$original_id] ?? []));
+                    unset($row['proof_data']);
                     if(($row['event_kind']??'')==='stage_approval'){$row['transaction_code']=$row['event_key'];$row['record_reference']=$row['event_key'];$row['record_type_label']='تأیید اداری مرحله؛ تراکنش بانکی نیست';}
                 }
                 unset($row);
@@ -36068,7 +36069,7 @@ class SN_Plugin
 					'leads' => ['id' => 'ID', 'customer_name' => 'نام', 'national_id' => 'کد ملی', 'marketing_form_id' => 'فرم مارکتینگ', 'phone' => 'موبایل', 'province' => 'استان', 'city' => 'شهر', 'status' => 'وضعیت', 'seller' => 'فروشنده', 'created_at' => 'تاریخ'],
 					'invoices' => ['id' => 'ID', 'invoice_code' => 'کد فاکتور', 'customer_name' => 'مشتری', 'customer_phone' => 'موبایل', 'status' => 'وضعیت', 'amount' => 'مبلغ', 'seller' => 'فروشنده', 'created_at' => 'تاریخ', 'stage_count'=>'تعداد مراحل صادرشده', 'transaction_count'=>'تعداد تراکنش‌های ثبت‌شده'],
 					'successful_payments' => ['payment_at' => 'تاریخ پرداخت', 'invoice_code' => 'کد فاکتور', 'customer_name' => 'مشتری', 'customer_phone' => 'موبایل', 'product_names' => 'محصول/محصولات', 'product_types_label' => 'نوع محصول', 'stage_no' => 'مرحله', 'amount' => 'مبلغ پرداخت', 'pay_method_label' => 'روش پرداخت', 'seller_name' => 'فروشنده', 'payment_status' => 'وضعیت', 'transaction_code'=>'شناسه یکتای تراکنش', 'stage_reference'=>'شناسه مرحله', 'stage_count'=>'تعداد مراحل صادرشده', 'record_reference'=>'شناسه رکورد مبنا', 'record_type_label'=>'نوع سابقه مالی', 'stage_invoice_code'=>'کد نمایشی مرحله'],
-					'payments' => ['invoice_code' => 'کد فاکتور', 'amount' => 'مبلغ', 'status' => 'وضعیت', 'pay_method' => 'روش', 'created_at' => 'تاریخ', 'transaction_code'=>'شناسه یکتای تراکنش', 'stage_no'=>'شماره مرحله', 'stage_reference'=>'شناسه مرحله', 'stage_count'=>'تعداد مراحل صادرشده', 'transaction_count'=>'تعداد تراکنش‌های فاکتور', 'stage_invoice_code'=>'کد نمایشی مرحله'],
+					'payments' => ['invoice_code' => 'کد فاکتور', 'amount' => 'مبلغ', 'status' => 'وضعیت', 'pay_method' => 'روش', 'created_at' => 'تاریخ', 'transaction_code'=>'شناسه یکتای تراکنش', 'stage_no'=>'شماره مرحله', 'stage_reference'=>'شناسه مرحله', 'stage_count'=>'تعداد مراحل صادرشده', 'transaction_count'=>'تعداد تراکنش‌های فاکتور', 'stage_invoice_code'=>'کد نمایشی مرحله', 'gateway_order_id'=>'شماره سفارش ثبت‌شده درگاه', 'gateway_order_evidence_label'=>'شاهد شماره سفارش'],
 					'wallet' => ['user' => 'کاربر', 'wallet_type' => 'نوع کیف پول', 'balance' => 'موجودی', 'updated_at' => 'بروزرسانی'],
 					'commission' => ['rule_name' => 'قانون', 'position_slug' => 'سمت', 'level_slug' => 'سطح', 'is_active' => 'فعال'],
 					'hr_profiles' => ['user_id' => 'کاربر', 'display_name' => 'نام', 'position' => 'سمت', 'level' => 'سطح', 'employment_status' => 'وضعیت همکاری'],
@@ -36120,7 +36121,7 @@ class SN_Plugin
                     if (preg_match('/^PAY-([1-9][0-9]*)$/D', $q, $match)) { $search = ' AND p.id=%d'; $search_args[] = (int)$match[1]; }
                     elseif ($q !== '') { $search = ' AND i.invoice_code LIKE %s'; $search_args[] = '%'.$wpdb->esc_like($q).'%'; }
                     $merge_export_fields=SN_Invoice_Merge::installed()?',p.original_invoice_id,p.event_kind,p.event_key,p.original_seller_id':'';
-                    $rows = $wpdb->get_results($wpdb->prepare("SELECT p.id payment_id,p.invoice_id,p.payment_stage_no stage_no,i.invoice_code,p.amount,p.status,p.pay_method,p.created_at {$merge_export_fields} FROM {$merge_payment_source} p LEFT JOIN {$merge_invoice_source} i ON i.id=p.invoice_id WHERE 1=1 {$scope} {$date} {$search} ORDER BY p.id DESC LIMIT %d", ...array_merge($scope_args, $date_args, $search_args, [$limit])), ARRAY_A) ?: [];
+                    $rows = $wpdb->get_results($wpdb->prepare("SELECT p.id payment_id,p.invoice_id,p.payment_stage_no stage_no,i.invoice_code,p.amount,p.status,p.pay_method,p.proof_data,p.created_at {$merge_export_fields} FROM {$merge_payment_source} p LEFT JOIN {$merge_invoice_source} i ON i.id=p.invoice_id WHERE 1=1 {$scope} {$date} {$search} ORDER BY p.id DESC LIMIT %d", ...array_merge($scope_args, $date_args, $search_args, [$limit])), ARRAY_A) ?: [];
                     return $this->sn_payment_trace_export_rows($rows);
 				}
 				if ($type === 'wallet' && $this->sn_table_exists_quiet($wpdb->prefix . 'sn_wallets')) {

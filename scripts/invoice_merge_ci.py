@@ -26,9 +26,13 @@ def scope(base, head, paths):
                     for name, digest in PROFILE['validation_files'].items()))
 
 
-def verify_hr_output(output, merge):
+def verify_hr_output(output, merge, *, runtime=None, payload_verifier=None, version=VERSION):
+    # Later exact profiles retain this complete gate with their own immutable payload.
+    RUNTIME = runtime or globals()['RUNTIME']
+    VERSION = version
+    payload_verifier = payload_verifier or payload_matches_revision
     prior.verify_hr_output(output, merge, runtime=RUNTIME,
-                           payload_verifier=payload_matches_revision, version=VERSION)
+                           payload_verifier=payload_verifier, version=VERSION)
     root = Path(output) / 'invoice-merge'
     native = json.loads((root / 'merge-native.json').read_text())
     browser = json.loads((root / 'merge-browser.json').read_text())
@@ -51,10 +55,14 @@ def verify_hr_output(output, merge):
     for width in [1440, 390]:
         if (root / f'merge-history-{width}.png').stat().st_size < 1000:
             raise ValueError('Missing canonical merge viewport proof')
-    if git('rev-parse', 'HEAD').decode().strip() != merge or not payload_matches_revision(merge):
+    if git('rev-parse', 'HEAD').decode().strip() != merge or not payload_verifier(merge):
         raise ValueError('Canonical merge source changed after testing')
     (root / 'verified.json').write_text(json.dumps({'merge': merge, 'version': VERSION,
         'runtime_sha256': digest, 'all_retained_gates': True, 'synthetic': True}) + '\n')
+
+
+def lifecycle_inputs(output, version=VERSION):
+    prior.prior.gateway.finance.trace.lifecycle_inputs(output, version=version)
 
 
 if __name__ == '__main__':
@@ -67,4 +75,4 @@ if __name__ == '__main__':
         raise SystemExit(0 if args.revision and payload_matches_revision(args.revision) else 1)
     if not args.output:
         raise ValueError('Output required')
-    prior.prior.gateway.finance.trace.lifecycle_inputs(args.output, version=VERSION)
+    lifecycle_inputs(args.output)

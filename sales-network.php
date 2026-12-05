@@ -3,7 +3,7 @@
  * Plugin Name: Sales Network (شبکه فروش)
  * Plugin URI:  https://example.com
  * Description: مدیریت فروشندگان، تخصیص شماره و صدور فاکتور با پرداخت آنلاین یا کارت به کارت
- * Version: 2.0.249
+ * Version: 2.0.250
  * Author:      M.Hafezi & A.Nazari
  * Text Domain: sn
  * Domain Path: /languages
@@ -15,8 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SN_VERSION', '2.0.249' );
-define( 'SN_BUILD', '2026-12-04-canonical-invoice-merge' );
+define( 'SN_VERSION', '2.0.250' );
+define( 'SN_BUILD', '2026-12-05-stage-identifiers' );
 // UI/API revisions do not rerun unchanged legacy schema/page repairs.
 define( 'SN_LEGACY_RUNTIME_VERSION', '2.0.188-receipt-corrections-dev' );
 define( 'SN_PERF_INDEX_VERSION', '2026-07-21-invoice-hierarchy-export-v1' );
