@@ -92,7 +92,7 @@ import json,pathlib,sys
 text=pathlib.Path(sys.argv[1]).read_text(errors='replace')
 count=sum(line.startswith('PASS ') for line in text.splitlines())
 assert count==40 and 'TOTAL 40' in text.splitlines()
-pathlib.Path(sys.argv[2]).write_text(json.dumps({'passed':True,'synthetic':True,'version':'2.0.249','assertions':count,'production_touched':False,'real_sms_sent':False},indent=2)+'\n')
+pathlib.Path(sys.argv[2]).write_text(json.dumps({'passed':True,'synthetic':True,'version':'2.0.250','assertions':count,'production_touched':False,'real_sms_sent':False},indent=2)+'\n')
 PY
 phase product-settings-native run_php tests/products/native-product-settings.php
 phase product-sms-races run_test python3 -B tests/products/product-sms-races.py
@@ -145,7 +145,7 @@ python3 - "$runtime/hr-traceability-memory.private.log" "$output/trace242-unit.j
 import hashlib,json,pathlib,sys
 text=pathlib.Path(sys.argv[1]).read_text(errors='replace');count=sum(x.startswith('PASS ')for x in text.splitlines())
 assert count==21 and 'TOTAL 21' in text.splitlines()
-pathlib.Path(sys.argv[2]).write_text(json.dumps({'passed':True,'synthetic':True,'assertions':count,'version':'2.0.249','payment_model_sha256':hashlib.sha256(pathlib.Path('includes/class-sn-payment-transactions.php').read_bytes()).hexdigest(),'production_touched':False},indent=2)+'\n')
+pathlib.Path(sys.argv[2]).write_text(json.dumps({'passed':True,'synthetic':True,'assertions':count,'version':'2.0.250','payment_model_sha256':hashlib.sha256(pathlib.Path('includes/class-sn-payment-transactions.php').read_bytes()).hexdigest(),'production_touched':False},indent=2)+'\n')
 PY
 phase staged-gateway-native run_php tests/payments/staged-gateway-native.php
 phase staged-gateway-races run_test python3 -B tests/payments/staged-gateway-races.py
@@ -187,7 +187,7 @@ phase stage-case-memory run_php tests/payments/stage-case.php
 python3 - "$runtime/hr-stage-case-memory.private.log" "$output/stage247-memory.json" <<'PYCASE'
 import json,pathlib,sys
 text=pathlib.Path(sys.argv[1]).read_text();assert 'STAGE_CASE_TOTAL 32' in text.splitlines()
-pathlib.Path(sys.argv[2]).write_text(json.dumps({'passed':True,'synthetic':True,'version':'2.0.249','assertions':32,'production_touched':False},indent=2)+'\n')
+pathlib.Path(sys.argv[2]).write_text(json.dumps({'passed':True,'synthetic':True,'version':'2.0.250','assertions':32,'production_touched':False},indent=2)+'\n')
 PYCASE
 phase stage-visibility-browser run_test node tests/payments/stage-visibility-ci-browser.cjs
 if python3 -B scripts/invoice_merge_ci.py authorize --revision "$GITHUB_SHA"; then

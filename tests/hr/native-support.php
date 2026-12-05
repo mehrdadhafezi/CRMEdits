@@ -1,6 +1,6 @@
 <?php
 /** Native tests only: a guarded disposable CI DB or private synthetic HR namespace. */
-function hr239_bootstrap(bool $full = true, string $expected_version = '2.0.249'): void {
+function hr239_bootstrap(bool $full = true, string $expected_version = '2.0.250'): void {
     if (PHP_SAPI !== 'cli') { throw new RuntimeException('Synthetic CLI required'); }
     if ($full && !defined('DOING_AJAX')) { define('DOING_AJAX', true); }
     if (getenv('SN_APPROVAL_ALLOW_SYNTHETIC') === 'YES') {
@@ -8,6 +8,22 @@ function hr239_bootstrap(bool $full = true, string $expected_version = '2.0.249'
         sn_test_bootstrap();
         $GLOBALS['hr239_root'] = realpath((string)getenv('SN_APPROVAL_ROOT'));
         $GLOBALS['hr239_output'] = (string)getenv('SN_APPROVAL_OUTPUT');
+    } elseif (getenv('SN_LOCAL_STAGE_IDENTITY') === 'YES') {
+        // A separate fresh Docker namespace, never an exception to CI/private guards.
+        $root=realpath((string)getenv('SN_IDENTITY_ROOT'));
+        if(!$root || !preg_match('#^/tmp/sn-identity-[a-f0-9]{8}$#D',$root) || is_link($root)
+            || !defined('SN_STAGE_IDENTITY_TEST_SANDBOX') || SN_STAGE_IDENTITY_TEST_SANDBOX!==true
+            || wp_get_environment_type()!=='local' || !preg_match('/^sn_identity_[a-f0-9]{10}_test$/D',DB_NAME)
+            || DB_HOST!=='identity-db:3306' || realpath(ABSPATH)!=='/var/www/html'
+            || realpath($root.'/wordpress')!==realpath(ABSPATH) || file_exists('/home/payasetareh')) {
+            throw new RuntimeException('Fresh local identity sandbox required');
+        }
+        $guard=json_decode(file_get_contents($root.'/identity-guard.json'),true,512,JSON_THROW_ON_ERROR);
+        global $wpdb;
+        if(($guard['fresh_database']??false)!==true || ($guard['database']??'')!==DB_NAME
+            || !hash_equals((string)($guard['config_sha256']??''),hash_file('sha256',ABSPATH.'wp-config.php'))
+            || $wpdb->get_var('SELECT DATABASE()')!==DB_NAME)throw new RuntimeException('Local identity config mismatch');
+        $GLOBALS['hr239_root']=$root;$GLOBALS['hr239_output']=$root.'/evidence';
     } else {
         $root = realpath((string)getenv('SN_HR239_ROOT'));
         if (getenv('SN_HR239_SYNTHETIC') !== 'YES' || posix_geteuid() !== 1073 || !$root
@@ -24,7 +40,7 @@ function hr239_bootstrap(bool $full = true, string $expected_version = '2.0.249'
             || $wpdb->get_var('SELECT DATABASE()')!==DB_NAME) { throw new RuntimeException('Private runtime identity rejected'); }
         $GLOBALS['hr239_root']=$root;$GLOBALS['hr239_output']=$root.'/evidence';
     }
-    if (!in_array($expected_version,['2.0.235','2.0.241','2.0.242','2.0.243','2.0.244','2.0.245','2.0.246','2.0.247','2.0.248','2.0.249'],true) || !defined('SN_VERSION') || SN_VERSION!==$expected_version) { throw new RuntimeException('Intended candidate version required'); }
+    if (!in_array($expected_version,['2.0.235','2.0.241','2.0.242','2.0.243','2.0.244','2.0.245','2.0.246','2.0.247','2.0.248','2.0.249','2.0.250'],true) || !defined('SN_VERSION') || SN_VERSION!==$expected_version) { throw new RuntimeException('Intended candidate version required'); }
     $GLOBALS['hr239_automatic_policy_hook']=has_action('wp_ajax_sn_hr_invoice_reissue')!==false;
     sn_bootstrap_load_core();sn_bootstrap_plugin_instance($full);
     global $wpdb;$wpdb->hide_errors();

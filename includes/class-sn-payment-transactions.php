@@ -34,7 +34,7 @@ class SN_Payment_Transactions
                 $id = (int)$row['invoice_id']; $no = (int)$row['stage_no'];
                 if (!isset($codes[$id]) || $no < 1) { continue; }
                 $result[$id]['stages'][] = ['stage_no'=>$no,'stage_reference'=>'STG-'.(int)$row['id'],
-                    'stage_invoice_code'=>$codes[$id].'/'.$no,'amount'=>(float)$row['requested_amount'],
+                    'stage_invoice_code'=>self::stage_code($codes[$id],$no,true),'amount'=>(float)$row['requested_amount'],
                     'status'=>(string)$row['status'],'original_invoice_id'=>$id,'original_stage_id'=>(int)$row['id']];
             }
         }
@@ -85,18 +85,79 @@ class SN_Payment_Transactions
         return $html;
     }
 
+    /** Display alias only; callers must have an independently issued stage. */
+    public static function stage_code(string $code, int $number, bool $issued): string
+    {
+        return $issued && $code !== '' && $number > 0 ? $code.'/'.$number : '';
+    }
+
+    /** Never substitute the current stage or a shared purchase reference. */
+    public static function invoice_identity(array $row, array $history): array
+    {
+        $code=(string)($row['invoice_code'] ?? $row['code'] ?? '');
+        $number=(int)($row['current_payment_stage'] ?? 0);$matches=[];
+        foreach(($history['available'] ?? false) ? ($history['stages'] ?? []) : [] as $stage){
+            if((int)$stage['stage_no']===$number && (!isset($stage['original_invoice_id']) || (int)$stage['original_invoice_id']===(int)$row['id']))$matches[]=$stage;
+        }
+        return ['registered_invoice_code'=>$code,'current_stage_no'=>$number,
+            'current_stage_invoice_code'=>self::stage_code($code,$number,count($matches)===1)];
+    }
+
+    /** Exact recorded metadata, for display only. Missing evidence stays missing. */
+    public static function gateway_order_identity(array $row): array
+    {
+        if(!array_key_exists('proof_data',$row))return ['gateway_order_id'=>'','gateway_order_evidence'=>'not_loaded','gateway_order_evidence_label'=>'شماره سفارش در این نما خوانده نشده'];
+        $proof=is_array($row['proof_data'] ?? null) ? $row['proof_data'] : json_decode((string)($row['proof_data'] ?? ''),true);
+        $recorded=is_array($proof) && array_key_exists('_gateway_order_id',$proof);
+        $value=$recorded ? $proof['_gateway_order_id'] : null;
+        $valid=is_string($value) && $value!=='' && !preg_match('/[\x00-\x1f\x7f]/',$value);
+        return ['gateway_order_id'=>$valid ? $value : '',
+            'gateway_order_evidence'=>$valid ? 'stored' : ($recorded ? 'invalid' : 'not_recorded'),
+            'gateway_order_evidence_label'=>$valid ? 'ثبت‌شده در همین تراکنش' : ($recorded ? 'شاهد ذخیره‌شده معتبر نیست' : 'در دادهٔ محلی ثبت نشده')];
+    }
+
+    /** Report enrichment only: exact unique track, exact order and exact amount. */
+    public static function match_zibal_rows(array $provider, array $local): array
+    {
+        $scalar=static fn($value)=>(is_string($value)||is_int($value))?(string)$value:'';
+        $by_track=[];$provider_keys=[];
+        foreach($provider as $row){
+            $track=$scalar($row['trackId']??'');if($track==='')continue;
+            $reference=[$scalar($row['orderId']??''),$scalar($row['amount']??'')];
+            if(isset($provider_keys[$track]) && $provider_keys[$track]!==$reference)throw new InvalidArgumentException('شماره سفارش یا مبلغ یک شناسهٔ درگاه متعارض است؛ گزارش نیازمند بررسی است.');
+            $provider_keys[$track]=$reference;
+        }
+        foreach($local as $row){$track=$scalar($row['trackId']??'');if($track!=='')$by_track[$track][]=$row;}
+        foreach($provider as &$row){
+            unset($row['_invoice']);$track=$scalar($row['trackId']??'');$candidates=$by_track[$track]??[];
+            $row['_match_state']=count($candidates)>1 ? 'ambiguous_track' : 'unmatched';
+            if(count($candidates)!==1 || !preg_match('/^[1-9][0-9]*$/D',$track))continue;
+            $candidate=$candidates[0];$invoice=$candidate['_invoice']??null;
+            if(!is_array($invoice) || (int)($invoice['payment_row_id']??0)<1)continue;
+            if($scalar($row['orderId']??'')==='' || $scalar($row['orderId']??'')!==$scalar($candidate['orderId']??'') ||
+                $scalar($row['amount']??'')==='' || $scalar($row['amount']??'')!==$scalar($candidate['amount']??'')){
+                $row['_match_state']='reference_conflict';continue;
+            }
+            $row['_invoice']=$invoice;$row['_match_state']='exact_track_order_amount';
+        }
+        unset($row);return $provider;
+    }
+
     /** Read-only identifiers. A stage/legacy summary is never a bank transaction. */
     public static function trace_reference(array $row, array $context = []): array
     {
         $payment_id = max(0, (int)($row['payment_id'] ?? $row['id'] ?? 0));
         $invoice_id = max(0, (int)($row['invoice_id'] ?? 0));
-        $stage_no = max(1, (int)($row['payment_stage_no'] ?? $row['stage_no'] ?? 1));
+        $stage_no = max(0, (int)($row['payment_stage_no'] ?? $row['stage_no'] ?? 0));
         $stage_id = (int)($context['stage_ids'][$stage_no] ?? 0);
-        return [
+        $code=(string)($row['invoice_code']??$context['invoice_code']??'');
+        return self::gateway_order_identity($row) + [
+            'registered_invoice_code'=>$code,
+            'historical_stage_no'=>$stage_no,
             'transaction_code'=>$payment_id ? 'PAY-'.$payment_id : '',
             'stage_id'=>$stage_id,
             'stage_reference'=>$stage_id ? 'STG-'.$stage_id : '',
-            'stage_invoice_code'=>$stage_id && (string)($row['invoice_code']??$context['invoice_code']??'') !== '' ? (string)($row['invoice_code']??$context['invoice_code']).'/'.$stage_no : '',
+            'stage_invoice_code'=>self::stage_code($code,$stage_no,$stage_id>0),
             'stage_count'=>(int)($context['stage_count'] ?? 0),
             'transaction_count'=>(int)($context['transaction_count'] ?? 0),
             'record_reference'=>$payment_id ? 'PAY-'.$payment_id : ($invoice_id ? 'INV-'.$invoice_id : ''),
