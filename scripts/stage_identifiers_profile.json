@@ -568,7 +568,8 @@
     "tests/products/native-product-settings.php",
     "tests/products/product-settings-browser.cjs",
     "tests/products/product-sms-race.php",
-    "tests/products/product-sms-races.py"
+    "tests/products/product-sms-races.py",
+    "tests/reporting/invoice-financial-browser.cjs"
   ],
   "validation_files": {
     ".github/workflows/ci.yml": "caf119b6b3b005c7412622fa0209251fce89a819642a50a2a5e1230b22ce21a2",
@@ -630,7 +631,7 @@
     "tests/products/product-settings-browser.cjs": "69fe8f3941bc5a5b05cf7165ad8f0491c133bfe514ff88e59addff04be959967",
     "tests/products/product-sms-race.php": "d17a8fab8718742ba8bd904c5b84de4dee017254e0c31762da7cd2a8c88da2bd",
     "tests/products/product-sms-races.py": "e88abdb4ba614f632b9fc21e53ffc8b717d92ae123b19c3b03f26012c7eb804d",
-    "tests/reporting/invoice-financial-browser.cjs": "3959eb7a060178873b722495ebc9b7e2d6e10725d515bba31d13abd8c20de6b9",
+    "tests/reporting/invoice-financial-browser.cjs": "e994bdc6a87e8ff557a846b2551315c5598f82ce550f6ef4f22899414f493fdf",
     "tests/products/gateway-catalog-browser.cjs": "f16c675ad423c54af5479727b2b4d55216fc73d085abfb2692f1fd80df7b1b92"
   }
 }

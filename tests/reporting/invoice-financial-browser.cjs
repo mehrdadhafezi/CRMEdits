@@ -79,7 +79,12 @@ async function login(context,username,password) {
       ok(invoices[1][2]==="'=SUM(1+1)",'formula-like customer name is literal in '+format);
       ok(invoices[1][3]==='۰۹۱۲۱۲۳۴۵۶۷','customer phone retains its leading zero in '+format);
       const payments=await download('payments',format);
-      ok(payments.length===7 && payments.every(r=>r.length===16),'payment '+format+' has one row per ledger record');
+      ok(payments.length===7 && payments.every(r=>r.length===19),'payment '+format+' has one row per ledger record');
+      const legacyPaymentHeaders=['شناسه تراکنش','شناسه فاکتور','کد فاکتور ثبت‌شده','مشتری','موبایل','شناسه فروشنده','فروشنده','شماره مرحله','مبلغ مرحله (تومان؛ غیرقابل جمع بین ردیف‌ها)','مبلغ همین تراکنش (تومان)','وضعیت تراکنش','روش انتقال وجه','مسیر ثبت','نوع رکورد','زمان ثبت','زمان آخرین تغییر'];
+      ok(JSON.stringify(payments[0].slice(0,16))===JSON.stringify(legacyPaymentHeaders),'payment '+format+' preserves all original sixteen headers and their positions');
+      ok(JSON.stringify(payments[0].slice(16))===JSON.stringify(['کد مرحلهٔ همین تراکنش؛ نمایشی','شماره سفارش ثبت‌شدهٔ درگاه','شاهد شماره سفارش']),'payment '+format+' appends only the three explicit identifier headers');
+      ok(payments.slice(1).every(r=>r[16]===r[2]+'/'+r[7]),'payment '+format+' alias belongs to that payment stage');
+      ok(payments.slice(1).every(r=>r[17]==='' && r[18]===(r[13]==='رکورد درگاه'?'در دادهٔ محلی ثبت نشده':'')),'payment '+format+' never invents missing historical gateway orders');
       const received=payments.slice(1).filter(r=>['تأیید مالی‌شده','پرداخت‌شده'].includes(r[10])).reduce((sum,r)=>sum+Number(r[9]),0);
       ok(received===8000 && payments.some(r=>r[10]==='درخواست درگاه؛ واریز تأیید نشده'),'payment '+format+' separates pending requests from actual receipts');
       const sellers=await download('sellers',format);
