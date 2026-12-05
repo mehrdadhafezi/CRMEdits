@@ -560,6 +560,7 @@
     "tests/payments/traceability-native.php",
     "tests/payments/traceability-processes.py",
     "tests/products/ci-browser.cjs",
+    "tests/products/gateway-catalog-browser.cjs",
     "tests/products/gateway-catalog-ci-browser.cjs",
     "tests/products/native-product-settings.php",
     "tests/products/product-settings-browser.cjs",
@@ -626,6 +627,7 @@
     "tests/products/product-settings-browser.cjs": "69fe8f3941bc5a5b05cf7165ad8f0491c133bfe514ff88e59addff04be959967",
     "tests/products/product-sms-race.php": "d17a8fab8718742ba8bd904c5b84de4dee017254e0c31762da7cd2a8c88da2bd",
     "tests/products/product-sms-races.py": "e88abdb4ba614f632b9fc21e53ffc8b717d92ae123b19c3b03f26012c7eb804d",
-    "tests/reporting/invoice-financial-browser.cjs": "3959eb7a060178873b722495ebc9b7e2d6e10725d515bba31d13abd8c20de6b9"
+    "tests/reporting/invoice-financial-browser.cjs": "3959eb7a060178873b722495ebc9b7e2d6e10725d515bba31d13abd8c20de6b9",
+    "tests/products/gateway-catalog-browser.cjs": "f16c675ad423c54af5479727b2b4d55216fc73d085abfb2692f1fd80df7b1b92"
   }
 }
