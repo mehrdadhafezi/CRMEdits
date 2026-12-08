@@ -114,3 +114,8 @@ Syntax و Secret Scan در CI فعال‌اند. [ماتریس تست](../TESTIN
 ## 11. Compatibility & Change History
 
 R1 در 2026-11-12 فقط کد موجود نسخه 2.0.235 را مستند کرده است؛ کد PHP/JS/CSS تغییر نکرده است. Header: WordPress >=6.0 و PHP >=8.0؛ سازگاری runtime تمام نسخه‌ها در این جلسه UNVERIFIED. تاریخچه Releaseهای قدیمی شواهد تاریخی است و به معنی PASS این نسخه نیست. Merge و Deployment این مأموریت انجام نمی‌شود.
+
+
+Local 2.0.251 adds a delivery-only recipient guard for synthetic mobile-account
+email addresses. Account creation, login, Digits metadata and notification
+creation are unchanged. See [the scoped contract and test commands](../tasks/PLACEHOLDER_EMAIL_GUARD_251.md).
