@@ -593,7 +593,7 @@
     "scripts/stage_visibility_ci.py": "31814505c344ad6bdbbe36ad94cbea490ec60337f24f0f94269aa5ec999c48ff",
     "scripts/test-finance-integration.sh": "c9212d47fd8bb1446380cb4c9b95cabf990e4551d9afc101ac5afdb57cc5e98c",
     "scripts/test-hr-integration.sh": "3b3fc0682fb385a6c55d1a9e3c48d3cc20e3546e6f7e0cda9829aadc0f430e33",
-    "scripts/test-invoice-export.py": "3d9d7abf0047afa3d74e60c3ac9a3cb67fd56d68aef99da0b0034704334c6a8f",
+    "scripts/test-invoice-export.py": "cded4f894d001362c8f084760d6f06ea2989830fb53773d1e11c3d15401ab44a",
     "scripts/test-invoice-merge.py": "8c7cc2ea0a07a1cc4c951cca70807a881583fd3bc9e5d9fbf6afab6be59b423a",
     "scripts/test-invoice-reporting.sh": "356ff76af0aec5df28c1dea9dde717e4eb1e4d4e307ce8ac6f5f3056ac87d531",
     "scripts/test-payment-tracking.sh": "b2863b2fb3e89a2b8b43e1f7d0c20f47b66ebd011d9e3421a7169255128c1a69",

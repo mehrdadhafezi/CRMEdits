@@ -1,5 +1,5 @@
 from pathlib import Path
-import subprocess,secrets,json,time,hashlib,zipfile,urllib.request,shutil,sys,tempfile,io,os
+import subprocess,secrets,json,time,hashlib,zipfile,urllib.request,shutil,sys,tempfile,io,os,re
 source=Path(__file__).resolve().parents[1]
 parent=Path(tempfile.mkdtemp(prefix='sn-export-ci-'))
 repo=parent/'runtime';repo.mkdir()
