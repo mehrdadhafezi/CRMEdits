@@ -17,7 +17,7 @@ function mail_native_ok($v,$label) { if(!$v)throw new RuntimeException('FAIL '.$
 function mail_count():int { return count($GLOBALS['phpmailer']->deliveries); }
 function mail_last():array { return end($GLOBALS['phpmailer']->deliveries); }
 add_action('wp_mail_failed',static function($error)use(&$failed){$failed[]=$error->get_error_code();});
-mail_native_ok(SN_VERSION==='2.0.251','actual plugin version loaded');
+mail_native_ok(SN_VERSION==='2.0.252','actual plugin version loaded');
 mail_native_ok(has_action('phpmailer_init',[SN_Placeholder_Email_Guard::class,'filter_recipients'])===PHP_INT_MAX,'actual bootstrap registers guard without loading a CRM page');
 // Demonstrate the original failure using only the in-memory transport.
 remove_action('phpmailer_init',[SN_Placeholder_Email_Guard::class,'filter_recipients'],PHP_INT_MAX);

@@ -616,7 +616,7 @@
     "tests/invoice-merge/http-fixture.php": "eb094709239d23baccb18dd3b520236d399e0b297bb483dd3d479d35dd9b97f7",
     "tests/invoice-merge/native.php": "cabfc14baec048b973ac8b35374ee8a0c1116656e12e8af23c8c018f617b29fa",
     "tests/invoice-merge/projection.php": "56d35e861d66668c31307a6cc19d1bc465c89329bc83d8f1a8cb039d3d268071",
-    "tests/mail/native-placeholder-recipients.php": "e5e9da56cfe6b51d36136f22c0ca2ca4fff1858a18d20e076e2e8c76e0ce3476",
+    "tests/mail/native-placeholder-recipients.php": "5c28ad0b698f5ae8401ccbe47d9da044e9efd2b7d53ecb1407910fa71ea31758",
     "tests/mail/placeholder-recipients.php": "b550e530330b19c52d2c91e409d90ff17080e8ea58914dd36917e84981610e22",
     "tests/mail/sandbox.php": "9d3f6a2ef2f723a414c8a5d19a5547ad5226f1a20a68633fb06b48b3213b996d",
     "tests/payments/approval-visibility-ui.cjs": "d51249286869d110920c8b4933fd8930cde0dbf95266bef355b84d918b2f2fff",
