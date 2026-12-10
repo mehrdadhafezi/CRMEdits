@@ -13,6 +13,7 @@ import zipfile
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--woocommerce-zip',required=True,type=Path)
+parser.add_argument('--output',type=Path,help='Sanitized result path outside the private sandbox')
 args=parser.parse_args()
 repo=Path(__file__).resolve().parents[1]
 woo=args.woocommerce_zip.resolve()
@@ -65,6 +66,8 @@ try:
     wp('activate-woocommerce','plugin','activate','woocommerce')
     wp('activate-plugin','plugin','activate','sales-network-v4')
     wp('warmup','eval','do_action("admin_init");','--user=synthetic_admin','--skip-plugins=woocommerce')
+    unit=docker('phpmailer-unit','exec','-e','SN_MAIL_WP_CORE=/var/www/html',web,'php','-n','/var/www/html/wp-content/plugins/sales-network-v4/tests/mail/placeholder-recipients.php')
+    if len(re.findall(rb'^PASS ',unit,re.M))!=27 or b'MAIL_GUARD_TOTAL 27' not in unit.splitlines():raise RuntimeError('Incomplete PHPMailer unit run')
     wp('native-notifications','eval-file','/var/www/html/wp-content/plugins/sales-network-v4/tests/mail/native-placeholder-recipients.php')
     info=json.loads(docker('isolation','inspect',web,db))
     assert all(not c['HostConfig']['PortBindings'] for c in info)
@@ -74,8 +77,10 @@ try:
     native_log=(root/'native-notifications.private.log').read_text();count=len(re.findall(r'^PASS ',native_log,re.M))
     assert type(summary.get('assertions')) is int and summary['assertions']==count and count==46
     assert ('MAIL_NATIVE_TOTAL '+str(count)) in native_log.splitlines()
-    summary.update(network_internal=True,published_ports=False,readonly_source=True,source_sha256={n:hashlib.sha256((repo/n).read_bytes()).hexdigest() for n in ['sales-network.php','includes/class-sn-placeholder-email-guard.php']})
+    summary.update(version=summary['plugin'],unit_assertions=27,network_internal=True,published_ports=False,readonly_source=True,source_sha256={n:hashlib.sha256((repo/n).read_bytes()).hexdigest() for n in ['sales-network.php','includes/class-sn-placeholder-email-guard.php']})
     (root/'result.json').write_text(json.dumps(summary,indent=2)+'\n')
+    if args.output:
+        args.output.parent.mkdir(parents=True,exist_ok=True);args.output.write_text(json.dumps(summary,indent=2)+'\n')
     print(json.dumps(summary),flush=True)
 finally:
     for name,kind in [(web,'container'),(db,'container'),(volume,'volume'),(net,'network')]:

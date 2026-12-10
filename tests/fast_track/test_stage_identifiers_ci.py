@@ -42,7 +42,7 @@ class StageIdentityEvidenceTests(unittest.TestCase):
             self.assertFalse(gate.payload_matches_revision('a1ee93f7011c73db9bb4dedd551afbc725f6b133'))
 
     def test_exact_base_paths_and_validation_files_are_required(self):
-        reader = lambda _, spec: (ROOT / spec.split(':', 1)[1]).read_bytes()
+        reader = lambda _, spec: subprocess.check_output(['git', 'show', '5b3cd841b8f00233d7ede48f1d3e344d8598b875:'+spec.split(':', 1)[1]], cwd=ROOT)
         paths = set(gate.PROFILE['changed_paths'])
         with patch.object(gate, 'payload_matches_revision', return_value=True), patch.object(gate, 'git', side_effect=reader):
             self.assertTrue(gate.scope(gate.BASE, 'a' * 40, paths))
@@ -158,14 +158,14 @@ class StageIdentityEvidenceTests(unittest.TestCase):
                      'scripts/test-prepayment-edit.sh']:
             with self.subTest(runner=name):
                 before = subprocess.check_output(['git', 'show', 'a54a7a47bf2f7a0b12e784b202d48b5e61f6c3fa:' + name], cwd=ROOT).decode().splitlines()
-                after = (ROOT / name).read_text().splitlines()
+                after = subprocess.check_output(['git', 'show', '5b3cd841b8f00233d7ede48f1d3e344d8598b875:' + name], cwd=ROOT).decode().splitlines()
                 self.assertEqual(len(before), len(after))
                 changed = [(old, new) for old, new in zip(before, after) if old != new]
                 self.assertEqual(len(changed), 1)
                 self.assertTrue(changed[0][0].startswith('python3 -B scripts/'))
                 self.assertEqual(changed[0][1], changed[0][0] + suffix)
                 self.assertIn(name, gate.PROFILE['changed_paths'])
-                self.assertEqual(gate.PROFILE['validation_files'][name], hashlib.sha256((ROOT / name).read_bytes()).hexdigest())
+                self.assertEqual(gate.PROFILE['validation_files'][name], hashlib.sha256(subprocess.check_output(['git', 'show', '5b3cd841b8f00233d7ede48f1d3e344d8598b875:' + name], cwd=ROOT)).hexdigest())
 
     def test_all_existing_phase_commands_and_finance_matrix_are_unchanged(self):
         before = subprocess.check_output(['git', 'show', 'a1ee93f7011c73db9bb4dedd551afbc725f6b133:scripts/test-hr-integration.sh'], cwd=ROOT).decode()

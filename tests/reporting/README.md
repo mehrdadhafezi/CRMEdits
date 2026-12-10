@@ -95,3 +95,58 @@ hashes/member set and task paths, checks current merge identity and requires all
 older native evidence plus report evidence. Its six regression proof tests run
 with the Fast-Track orchestration suite. It is not an operator for an existing
 WordPress site and accepts no target host/database parameter.
+
+
+## Local 2.0.252 bounded invoice export
+
+The existing invoice CSV/XLS handler, columns, filters, authorization and atomic
+`tmpfile()` download are preserved. Invoice pages first select a keyset of at
+most 200 IDs (public report method ceiling 500), then aggregate only those
+canonical invoice families. Source invoices and independent administrative
+approvals remain part of the selected canonical family's financial history.
+The report rechecks the original filter during projection and fills the page
+if a row leaves that filter between reads. This is not a transaction snapshot
+of the entire export; concurrent changes retain the existing export limitations.
+
+The standalone regression includes the existing 63 reporting checks, compares
+all columns against the exact trusted 2.0.251 report source for 12 filter cases,
+checks bounded queries, traverses more than 5000 rows, and simulates a row leaving
+its ownership filter. The old report stays in a private temporary file, outside
+the runtime package; the test verifies its SHA-256 before loading it. Windows:
+
+```powershell
+$exportOracle = Join-Path $env:TEMP 'sn-invoice-report-251-oracle.php'
+python -B -c "import pathlib,subprocess,sys; pathlib.Path(sys.argv[1]).write_bytes(subprocess.check_output(['git','show','9a2cb256c00bd764ebc8edf865c1f511dca5376f:includes/reports/class-sn-invoice-financial-report.php']))" $exportOracle
+$env:SN_INVOICE_EXPORT_ORACLE = $exportOracle
+php -n -d extension_dir=C:\php-8.4.4\ext -d extension=sqlite3 tests/reporting/invoice-export-batching.php
+```
+
+`invoice-export-merge-batching.php` is an additional assertion file for the
+**active** synthetic merge fixture, immediately before its rollback step. It
+requires that fixture's full native sandbox guards, the current 2.0.252 version,
+and the same pinned oracle. The guarded native merge fixture includes this file
+immediately before its first rollback. Its exact version expectation is 2.0.252;
+every earlier fixture assertion and sandbox guard remains in place. It compares all projected rows, includes
+source receipts and administrative approvals exactly once, retains rejected
+transactions, and checks the immutable original snapshot. Do not alter historical
+CI profile hashes or weaken their applicability checks to run a new candidate.
+
+A large synthetic benchmark must compare the exact old and new runtime on the
+same disposable site, with identical settings, sellers, invoices and payment
+rows. Verify full row count, unique IDs, totals and byte-identical CSV before
+using a timing as evidence. Run with both absent and installed merge schemas.
+SQL timing probes and larger execution budgets belong only to that private
+benchmark environment; no timeout, buffering or server configuration change is
+part of this fix. Local timing does not establish a production gateway timeout
+or certify a Production installation. The existing required CI suites remain
+required for the exact release revision.
+
+
+The 2.0.252 profile adds `scripts/test-invoice-export.py` after all retained HR
+and canonical-merge tests. It verifies the 96 memory assertions, downloads the
+full 6006-row CSV before/after both merge-schema modes, and runs all 27 PHPMailer
+and 46 native notification assertions. The four-entry Finance matrix is
+unchanged. All profiles through 2.0.250 remain immutable; their historical tests
+read their original Git blobs when candidate validation inputs have advanced.
+The current profile pins all 129 runtime files and the validation inputs. Local
+success is distinct from exact-head GitHub Actions evidence.

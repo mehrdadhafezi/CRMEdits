@@ -30,12 +30,13 @@ def run(label_,args,timeout=240):
  if p.returncode:raise RuntimeError(label_+' failed; private diagnostics retained in '+str(root))
  print('PASS '+label_,flush=True);return p.stdout
 def docker(label_,*args,**kw):return run(label_,['docker',*args],**kw)
-def wp(label_,*args):return docker(label_,'exec','-e','SN_INVOICE_MERGE_LOCAL=YES',web,'php','/tools/wp-cli.phar',*args,'--path=/var/www/html','--allow-root')
+def wp(label_,*args):return docker(label_,'exec','-e','SN_INVOICE_MERGE_LOCAL=YES','-e','SN_INVOICE_EXPORT_ORACLE=/evidence/report-251-oracle.php',web,'php','/tools/wp-cli.phar',*args,'--path=/var/www/html','--allow-root')
 try:
  for name,image in [('wordpress',wpimage),('mysql',dbimage),('cli',cliimage),('browser',browser)]:
   found=subprocess.run(['docker','image','inspect',image],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   if found.returncode:docker('pull-'+name,'pull',image,timeout=600)
   docker('image-'+name,'image','inspect',image)
+ (root/'report-251-oracle.php').write_bytes(subprocess.check_output(['git','show','9a2cb256c00bd764ebc8edf865c1f511dca5376f:includes/reports/class-sn-invoice-financial-report.php'],cwd=repo))
  (root/'wp-cli.phar').write_bytes(docker('cli-copy','run','--rm','--network','none','--entrypoint','cat',cliimage,'/usr/local/bin/wp'))
  password=secrets.token_hex(24);adminpassword=secrets.token_hex(24);database='sn_case_'+secrets.token_hex(5)+'_test'
  (root/'db.env').write_text('MYSQL_RANDOM_ROOT_PASSWORD=1\nMYSQL_DATABASE='+database+'\nMYSQL_USER=synthetic_case\nMYSQL_PASSWORD='+password+'\n')
@@ -83,7 +84,7 @@ try:
  docker('inspect','inspect',web,db)
  containers=json.loads((root/'inspect.private.log').read_bytes());assert all(not c['HostConfig']['PortBindings']for c in containers)
  assert any(m['Destination']=='/var/www/html/wp-content/plugins/sales-network-v4'and not m['RW']for m in containers[0]['Mounts'])
- (out/'isolation.json').write_text(json.dumps({'synthetic':True,'network_internal':True,'published_ports':False,'readonly_source':True,'wordpress':'7.1.4','mysql':'8.0.46','version':'2.0.250','installed_from_candidate_zip':plugin!=repo},indent=2)+'\n')
+ (out/'isolation.json').write_text(json.dumps({'synthetic':True,'network_internal':True,'published_ports':False,'readonly_source':True,'wordpress':'7.1.4','mysql':'8.0.46','version':'2.0.252','installed_from_candidate_zip':plugin!=repo},indent=2)+'\n')
  native=json.loads((out/'merge-native.json').read_text())
  revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo).decode().strip()
  (out/'revision.json').write_text(json.dumps({'merge':revision,'runtime_sha256':native['runtime_sha256']})+'\n')

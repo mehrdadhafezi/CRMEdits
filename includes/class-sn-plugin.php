@@ -3014,9 +3014,10 @@ class SN_Plugin
 				if ($xls && ++$count > 65536) { throw new LengthException('خروجی XLS حداکثر ۶۵۵۳۵ ردیف داده دارد؛ بازه را کوچک‌تر کنید یا CSV بگیرید.'); }
 				SN_Invoice_Financial_Report::write_row($stream,$values,$xls,$numeric);
 			};
-			$groups = $report->groups($where,$args);
-			$chain_map = $this->sn_admin_invoice_hr_chain_map(array_column($groups,'group_key'));
-			$branch_map = $this->sn_sales_branch_map(array_column($groups,'group_key'),$chain_map);
+			$groups = $view === 'invoices' ? [] : $report->groups($where,$args);
+			$seller_ids = $view === 'invoices' ? $report->seller_ids($where,$args) : array_column($groups,'group_key');
+			$chain_map = $this->sn_admin_invoice_hr_chain_map($seller_ids);
+			$branch_map = $this->sn_sales_branch_map($seller_ids,$chain_map);
 			if (in_array($view,['sellers','customers'],true)) {
 				$write(array_merge($view==='sellers' ? ['شناسه فروشنده','فروشنده','سرپرست','سرپرست ارشد','مدیر فروش','معاونت'] : ['شناسه مشتری (موبایل نرمال‌شده یا شناسه فاکتور بدون موبایل)','نام مشتری'],
 					['تعداد فاکتور','پیش‌فاکتور بدون دریافت','فاکتور دارای دریافت تأییدشده','مشتری دارای دریافت تأییدشده','واریزی ثبت‌شده','واریزی تأییدشده','جمع مبلغ فاکتورها (تومان)','دریافتی تأییدشده دفتر (تومان)','در انتظار بررسی مالی (تومان)','مانده اسناد باز طبق دفتر (تومان)','مانده حسابی لغو یا بایگانی‌شده؛ طلب نیست (تومان)','دریافت آنلاین (تومان)','دریافت کارت‌به‌کارت (تومان)','دریافت با روش دیگر یا نامشخص (تومان)','درگاه نیازمند ثبت یا تطبیق (تومان)','تعداد مغایرت']));

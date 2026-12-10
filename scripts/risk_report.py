@@ -62,6 +62,7 @@ CONTROL_DOCS = {
 }
 CORE_FILES = {
     "sales-network.php", "includes/class-sn-plugin.php", "includes/class-sn-helpers.php",
+    "includes/class-sn-placeholder-email-guard.php",
     "assets/css/public.css", "assets/css/public-performance.css", "assets/js/public.js",
     "assets/js/public-shell.js", "assets/js/public-manager.js", "assets/js/public-supervisor.js", "assets/js/admin.js",
     "includes/class-sn-sms.php", "includes/class-sn-dot-flow.php",
