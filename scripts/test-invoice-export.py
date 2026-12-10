@@ -62,7 +62,7 @@ try:
  if not (tooling/'node_modules/playwright').is_dir():run('browser-tooling',['npm','install','--prefix',str(tooling),'--ignore-scripts','--no-audit','--no-fund','playwright@1.56.1','jquery@3.7.1'])
  oracle=root/'report-251-oracle.php';oracle.write_bytes(subprocess.check_output(['git','show','9a2cb256c00bd764ebc8edf865c1f511dca5376f:includes/reports/class-sn-invoice-financial-report.php'],cwd=source))
  unit=docker('export-memory','run','--rm','--network','none','-e','SN_INVOICE_EXPORT_ORACLE=/evidence/report-251-oracle.php','--mount',f'type=bind,source={source},target=/source,readonly','--mount',f'type=bind,source={root},target=/evidence,readonly','--entrypoint','php',wpimage,'-n','/source/tests/reporting/invoice-export-batching.php')
- if len(re.findall(rb'^PASS ',unit,re.M))!=96 or b'EXPORT_BATCH_TOTAL 33' not in unit.splitlines():raise RuntimeError('Incomplete bounded export unit log')
+ gate.export_unit_assertions(unit.decode('utf-8'))
  def bench(name):
   docker(name,'run','--rm','--network',net,'--dns','127.0.0.1','--shm-size=1g','--mount',f'type=bind,source={tooling},target=/tooling,readonly','--mount',f'type=bind,source={source}/tests/reporting,target=/runner,readonly','--mount',f'type=bind,source={root},target=/evidence','--entrypoint','node',browser,'/runner/invoice-export-download.cjs',name,timeout=240)
   value=json.loads((root/(name+'-summary.json')).read_text());value['sql']=json.loads((root/'probes'/(name+'-sql.json')).read_text());print(json.dumps(value),flush=True);return value

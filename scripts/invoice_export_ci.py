@@ -81,6 +81,16 @@ def verify_hr_output(output, merge):
         'all_retained_gates': True, 'synthetic': True}) + '\n')
 
 
+def export_unit_assertions(text):
+    lines = text.splitlines()
+    # The existing suite prints its 63-check summary with a PASS prefix too.
+    if (lines.count('PASS 63 invoice financial reporting checks') != 1
+            or lines.count('EXPORT_BATCH_TOTAL 33') != 1
+            or sum(line.startswith('PASS ') for line in lines) != 97):
+        raise ValueError('Incomplete bounded export unit log')
+    return 96
+
+
 def verify_export_output(output, merge):
     root = Path(output)
     row = completed(root / 'invoice-export', 'export.json', 96)

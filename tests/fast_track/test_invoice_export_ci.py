@@ -9,6 +9,11 @@ import fast_track_ci
 
 class InvoiceExportProofTests(unittest.TestCase):
     def members(self):return {'sales-network-v4/'+n:(ROOT/n).read_bytes() for n in gate.RUNTIME}
+    def test_unit_summary_is_not_an_additional_assertion(self):
+        text='PASS synthetic\n'*96+'PASS 63 invoice financial reporting checks\nEXPORT_BATCH_TOTAL 33\n'
+        self.assertEqual(gate.export_unit_assertions(text),96)
+        for bad in [text.replace('PASS synthetic\n','',1),text.replace('EXPORT_BATCH_TOTAL 33','EXPORT_BATCH_TOTAL 32'),text+'PASS 63 invoice financial reporting checks\n']:
+            with self.assertRaises(ValueError):gate.export_unit_assertions(bad)
     def test_exact_payload_and_missing_extra_changed_members(self):
         members=self.members()
         with patch.object(gate,'committed_members',return_value=members):self.assertTrue(gate.payload_matches_revision('a'*40))
