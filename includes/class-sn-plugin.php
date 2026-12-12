@@ -1690,6 +1690,7 @@ class SN_Plugin
 	{
 		foreach ($this->sn_login_password_candidates($password) as $candidate) {
 			if (wp_check_password($candidate, (string) $user->user_pass, (int) $user->ID)) {
+				if (class_exists('SN_Maintenance')) { SN_Maintenance::assert_login($user); }
 				return true;
 			}
 		}

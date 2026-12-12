@@ -5,6 +5,8 @@ parent=Path(tempfile.mkdtemp(prefix='sn-export-ci-'))
 repo=parent/'runtime';repo.mkdir()
 revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=source).decode().strip()
 import invoice_export_ci as gate
+import maintenance_ci
+if maintenance_ci.payload_matches_revision(revision):gate=maintenance_ci
 if not gate.payload_matches_revision(revision):raise RuntimeError('Exact reviewed invoice-export payload required')
 with zipfile.ZipFile(io.BytesIO(subprocess.check_output(['git','archive','--format=zip','9a2cb256c00bd764ebc8edf865c1f511dca5376f'],cwd=source))) as archive:
  for n in archive.namelist():
@@ -70,7 +72,8 @@ try:
  wp('install-synthetic-merge-schema','eval','wp_set_current_user(1); SN_Invoice_Merge::install();')
  before_merge=bench('baseline-merge')
  candidate=source
- for name in ['sales-network.php','includes/class-sn-plugin.php','includes/reports/class-sn-invoice-financial-report.php','includes/class-sn-invoice-merge.php']:shutil.copyfile(candidate/name,repo/name)
+ for name in gate.RUNTIME:
+  (repo/name).parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(candidate/name,repo/name)
  after_merge=bench('after-merge')
  wp('disable-synthetic-merge-overlay','eval',"delete_option('sn_invoice_merge_schema');")
  after_plain=bench('after-plain')

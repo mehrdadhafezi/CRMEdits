@@ -22,12 +22,13 @@ import stage_case_ci as stage_case_ci
 import invoice_merge_ci as invoice_merge_ci
 import stage_identifiers_ci as stage_identifiers_ci
 import invoice_export_ci as invoice_export_ci
+import maintenance_ci as maintenance_ci
 
 
 JOBS = {
     "syntax": "syntax", "docs-hygiene": "documentation", "secrets": "secrets",
     "stable-boundary": "stable-pr-boundary", "tooling": "plan",
-    "finance": "finance", "reporting": "finance",
+    "finance": "finance", "reporting": "finance", "maintenance-access": "maintenance",
 }
 FINANCE_DOMAINS = {"finance", "reporting", "access", "ledger", "schema", "mis", "shared"}
 FINANCE_MATRIX = {
@@ -154,14 +155,16 @@ def make_plan(pr, merge_sha, selection):
     invoice_reporting = not unknown and not tooling_only and invoice_report_ci.scope(pr["base"], pr["head"], paths)
     payment_tracking = not unknown and not tooling_only and tracking_ci.scope(pr["base"], pr["head"], paths)
     prepayment_edit = not unknown and not tooling_only and prepayment_ci.scope(pr["base"], pr["head"], paths)
-    finance_review = not unknown and not tooling_only and (invoice_export_ci.scope(pr["base"], pr["head"], paths) or stage_identifiers_ci.scope(pr["base"], pr["head"], paths) or finance_review_ci.scope(pr["base"], pr["head"], paths) or gateway_catalog_ci.scope(pr["base"], pr["head"], paths) or stage_visibility_ci.scope(pr["base"], pr["head"], paths) or stage_case_ci.scope(pr["base"], pr["head"], paths) or invoice_merge_ci.scope(pr["base"], pr["head"], paths))
+    maintenance = not unknown and not tooling_only and maintenance_ci.scope(pr["base"], pr["head"], paths)
+    if maintenance:suites["maintenance-access"] = "REQUIRED"
+    finance_review = not unknown and not tooling_only and (maintenance_ci.scope(pr["base"], pr["head"], paths) or invoice_export_ci.scope(pr["base"], pr["head"], paths) or stage_identifiers_ci.scope(pr["base"], pr["head"], paths) or finance_review_ci.scope(pr["base"], pr["head"], paths) or gateway_catalog_ci.scope(pr["base"], pr["head"], paths) or stage_visibility_ci.scope(pr["base"], pr["head"], paths) or stage_case_ci.scope(pr["base"], pr["head"], paths) or invoice_merge_ci.scope(pr["base"], pr["head"], paths))
     hr_native = not unknown and not tooling_only and (finance_review or prepayment_edit or payment_tracking or invoice_reporting or traceability or product_settings or gateway_manual or hr_ci.scope(pr["base"], pr["head"], paths))
     return {
         **pr, "merge": merge_sha, "risk": "UNKNOWN" if unknown else selection["risk"],
         "domains": domains, "files": len(files), "finance": finance,
         "campaign_ui": campaign_ui, "tooling_only": tooling_only, "package_parity": package_parity,
         "audit_only": audit_only,
-        "hr_native": hr_native,
+        "hr_native": hr_native, "maintenance": maintenance,
         "gateway_manual": gateway_manual,
         "product_settings": product_settings,
         "traceability": traceability,
@@ -231,8 +234,10 @@ def outcome(plan, expected, live, results, run_url, matrix_verified=False, evide
             audit_verified=False, hr_verified=False):
     problems = [evidence_error] if evidence_error else []
     plan_matches = (isinstance(plan, dict) and plan.get("risk") in (*LEVELS, "UNKNOWN")
-                    and isinstance(plan.get("suites"), dict) and plan["suites"].keys() == SUITES.keys()
+                    and isinstance(plan.get("suites"), dict) and set(plan["suites"]) == set(SUITES) | ({"maintenance-access"} if plan.get("maintenance") is True else set())
                     and all(plan.get(key) == value for key, value in expected.items())
+                    and type(plan.get("maintenance", False)) is bool
+                    and (not plan.get("maintenance") or (plan["risk"] == "HIGH" and plan.get("hr_native") is True and plan.get("finance") is True and all(value == "REQUIRED" for value in plan["suites"].values())))
                     and type(plan.get("finance_review", False)) is bool
                     and (not plan.get("finance_review") or (plan["risk"] == "HIGH" and plan.get("hr_native") is True and plan.get("finance") is True and all(value == "REQUIRED" for value in plan["suites"].values())))
                     and type(plan.get("prepayment_edit", False)) is bool
@@ -366,6 +371,12 @@ def reusable_run(runs, expected):
     return latest
 
 
+def maintenance_job_passed(jobs):
+    required={'Verify exact candidate before provisioning','Install exact ZIP, test access and rehearse rollback without external network','Verify exact maintenance evidence'}
+    matches=[job for job in jobs if job.get('name')=='Maintenance access and installation regression']
+    return len(matches)==1 and matches[0].get('conclusion')=='success' and required <= {step.get('name') for step in matches[0].get('steps',[]) if step.get('conclusion')=='success'}
+
+
 def read_optional_evidence(expected, run_url):
     if not SHA.fullmatch(expected["head"]):
         raise ValueError("Invalid Head SHA")
@@ -385,6 +396,7 @@ def read_optional_evidence(expected, run_url):
         results["campaign-ui"] = "success"
     if hr_ci.job_passed(jobs):
         results["hr-native"] = "success"
+    if maintenance_job_passed(jobs):results["maintenance"] = "success"
     return (results, matrix_verified, f"{run_url.rsplit('/', 1)[0]}/{source['id']}/attempts/{source['run_attempt']}",
             audit_job_passed(jobs))
 
@@ -420,7 +432,9 @@ def main():
         verify_checkout(pr, os.environ["GITHUB_SHA"])
         selection = report(pr["base"], pr["head"], pr["target"])
         paths = {c["path"] for c in selection["changed_files"]}
-        if invoice_export_ci.scope(pr["base"], pr["head"], paths):
+        if maintenance_ci.scope(pr["base"], pr["head"], paths):
+            maintenance_ci.verify_hr_output("test-results/hr", os.environ["GITHUB_SHA"])
+        elif invoice_export_ci.scope(pr["base"], pr["head"], paths):
             invoice_export_ci.verify_hr_output("test-results/hr", os.environ["GITHUB_SHA"])
         elif stage_identifiers_ci.scope(pr["base"], pr["head"], paths):
             stage_identifiers_ci.verify_hr_output("test-results/hr", os.environ["GITHUB_SHA"])
@@ -454,7 +468,9 @@ def main():
     if stage == "verify-finance-output":
         verify_native_output(os.environ["SN_TEST_WORDPRESS"], os.environ["SN_TEST_BASELINE"], os.environ["GITHUB_SHA"],
                              Path("test-results/finance"), Path("dist"), gateway_manual=gateway_ci.payload_matches_revision(os.environ["GITHUB_SHA"]))
-        if invoice_export_ci.payload_matches_revision(os.environ["GITHUB_SHA"]):
+        if maintenance_ci.payload_matches_revision(os.environ["GITHUB_SHA"]):
+            product_ci.verify_finance_output(Path("test-results/finance"), os.environ["SN_TEST_WORDPRESS"], version=maintenance_ci.VERSION)
+        elif invoice_export_ci.payload_matches_revision(os.environ["GITHUB_SHA"]):
             product_ci.verify_finance_output(Path("test-results/finance"), os.environ["SN_TEST_WORDPRESS"], version=invoice_export_ci.VERSION)
         elif stage_identifiers_ci.payload_matches_revision(os.environ["GITHUB_SHA"]):
             product_ci.verify_finance_output(Path("test-results/finance"), os.environ["SN_TEST_WORDPRESS"], version=stage_identifiers_ci.VERSION)
@@ -478,6 +494,7 @@ def main():
             print(f"finance={str(plan['finance']).lower()}", file=output)
             print(f"campaign_ui={str(plan['campaign_ui']).lower()}", file=output)
             print(f"hr_native={str(plan['hr_native']).lower()}", file=output)
+            print(f"maintenance={str(plan['maintenance']).lower()}", file=output)
         return 0
     try:
         plan = json.loads(os.environ.get("PLAN") or "null")

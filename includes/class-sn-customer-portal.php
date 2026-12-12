@@ -269,6 +269,7 @@ final class SN_Customer_Portal {
 		if ( ! SN_Helpers::is_valid_mobile( $phone ) ) { wp_send_json( [ 'success' => false, 'message' => 'شماره موبایل معتبر نیست.' ], 400 ); }
 		$user = $this->customer_user_for_phone( $phone );
 		if ( is_wp_error( $user ) ) { wp_send_json( [ 'success' => false, 'message' => $user->get_error_message() ], 404 ); }
+		if (class_exists('SN_Maintenance')) { SN_Maintenance::assert_login($user); }
 		$masked = substr( $phone, 0, 4 ) . '***' . substr( $phone, -4 );
 		$reusable = $this->reusable_otp( $phone, (int) $user->ID );
 		if ( $reusable ) {
@@ -349,6 +350,7 @@ final class SN_Customer_Portal {
 			delete_transient( $active_key );
 			wp_send_json( [ 'success' => false, 'message' => 'حساب مشتری دیگر قابل ورود نیست.' ], 403 );
 		}
+		if (class_exists('SN_Maintenance')) { SN_Maintenance::assert_login($user); }
 		try {
 			// Do not clear cookies for the normal anonymous OTP request. Clearing all
 			// auth cookies fires host/security integrations and was one source of slow

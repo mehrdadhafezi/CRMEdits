@@ -3,7 +3,7 @@
  * Plugin Name: Sales Network (شبکه فروش)
  * Plugin URI:  https://example.com
  * Description: مدیریت فروشندگان، تخصیص شماره و صدور فاکتور با پرداخت آنلاین یا کارت به کارت
- * Version: 2.0.252
+ * Version: 2.0.253
  * Author:      M.Hafezi & A.Nazari
  * Text Domain: sn
  * Domain Path: /languages
@@ -15,8 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SN_VERSION', '2.0.252' );
-define( 'SN_BUILD', '2026-12-10-invoice-export-batching' );
+define( 'SN_VERSION', '2.0.253' );
+define( 'SN_BUILD', '2026-12-12-crm-maintenance' );
 // UI/API revisions do not rerun unchanged legacy schema/page repairs.
 define( 'SN_LEGACY_RUNTIME_VERSION', '2.0.188-receipt-corrections-dev' );
 define( 'SN_PERF_INDEX_VERSION', '2026-07-21-invoice-hierarchy-export-v1' );
@@ -57,6 +57,9 @@ add_filter( 'logout_redirect', 'sn_biavin_logout_redirect', 20, 3 );
 // Register before the lightweight MIS bootstrap can return early.
 require_once SN_PLUGIN_DIR . 'includes/class-sn-placeholder-email-guard.php';
 SN_Placeholder_Email_Guard::register();
+
+require_once SN_PLUGIN_DIR . 'includes/class-sn-maintenance.php';
+SN_Maintenance::register();
 
 require_once SN_PLUGIN_DIR . 'includes/class-sn-mis-http.php';
 if (SN_MIS_HTTP::is_request()) { SN_MIS_HTTP::register(); return; }
