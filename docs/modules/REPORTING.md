@@ -139,3 +139,21 @@ financial projections, immutable original records, unchanged per-original access
 retired payment holds, additive export metadata and protected business hooks.
 The operator CLI is disabled for writes by default; installation does not merge
 data. The existing operational source references remain authoritative.
+
+
+## Local 2.0.252 invoice export performance
+
+The existing administrator invoice CSV/XLS path now selects bounded invoice IDs
+before aggregating their ledger families and obtains seller identities without
+an unused seller financial summary. The aggregate already joined to each
+invoice supplies review counts; public filter predicates keep their original
+prepared-value behavior. `SN_Invoice_Merge::payment_source($db, $original_ids)`
+accepts optional whole-family bounds; omitting the argument retains the existing
+financial-event relation. Administrative stage approvals remain filtered by the
+canonical group, and rejected physical events keep their original status.
+
+No schema/index, role, nonce/capability, stored value, payment callback, output
+column or download protocol changes. The 2.0.251 placeholder-email guard is
+preserved. Regression setup and oracle provenance are documented in the
+[reporting test guide](../../tests/reporting/README.md). Production logs, full
+live data parity and exact-head GitHub CI remain separate acceptance evidence.

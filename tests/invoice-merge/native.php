@@ -2,7 +2,7 @@
 /** Actual synthetic WordPress/MySQL only. No operational export is imported. */
 if (PHP_SAPI!=='cli' || !defined('SN_MERGE_TEST_SANDBOX') || SN_MERGE_TEST_SANDBOX!==true
     || wp_get_environment_type()!=='local' || !preg_match('/^sn_case_[a-f0-9]+_test$/D',DB_NAME)
-    || realpath(ABSPATH)!=='/var/www/html' || SN_VERSION!=='2.0.250'
+    || realpath(ABSPATH)!=='/var/www/html' || SN_VERSION!=='2.0.252'
     || getenv('SN_INVOICE_MERGE_LOCAL')!=='YES' || file_exists('/home/payasetareh')) {
     throw new RuntimeException('Fresh isolated synthetic merge target required');
 }
@@ -154,6 +154,7 @@ $_POST=[];$source=$wpdb->get_row("SELECT * FROM {$wpdb->prefix}sn_invoices WHERE
 mn_ok(!$old_gate->invoke($plugin,$source->invoice_code,$source->access_token,'pay_online')['success'],'original source public token cannot request payment');
 mn_ok($old_gate->invoke($plugin,$source->invoice_code,$source->access_token,'view')['success'],'original source public token retains read-only history');
 mn_ok(hash_equals(SN_Invoice_Merge::dry_run($spec)['snapshot_hash'],$dry['snapshot_hash']),'all original rows remain unchanged after scoped reads and replayed business hooks');
+require __DIR__.'/../reporting/invoice-export-merge-batching.php';
 $rollback=SN_Invoice_Merge::rollback(101,$dry['snapshot_hash'],'Synthetic safe reversal');
 mn_ok($rollback['reversed'] && $rollback['payment_hold'],'rollback keeps audit mapping and payment holds');
 mn_ok(hash_equals(SN_Invoice_Merge::dry_run($spec)['snapshot_hash'],$dry['snapshot_hash']),'rollback does not rewrite any original record');
@@ -174,5 +175,5 @@ mn_ok((int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}sn_invoice_merge_
 mn_ok(SN_Invoice_Merge::summary(101)['paid']===70000000.0 && SN_Invoice_Merge::mutation_error(101,5)!=='','late historical result is uncounted and holds fresh payments');
 mn_ok($wallet_before===SN_Invoice_Merge_Projection::digest($wpdb->get_results("SELECT * FROM {$wpdb->prefix}sn_wallet_transactions ORDER BY id",ARRAY_A)),'all four original commission rows and recipients remain unchanged');
 wp_set_current_user(0);mn_refuse(fn()=>SN_Invoice_Merge::install(),'unauthenticated operator cannot prepare schema');
-file_put_contents('/evidence/merge-native.json',wp_json_encode(['passed'=>true,'assertions'=>$GLOBALS['merge_native_checks'],'synthetic'=>true,'real_wordpress_mysql'=>true,'php'=>PHP_VERSION,'wordpress'=>get_bloginfo('version'),'mysql'=>$wpdb->db_version(),'version'=>SN_VERSION,'production_touched'=>false,'original_rows_unchanged_by_merge'=>true,'runtime_sha256'=>SN_Invoice_Merge::runtime_digest()]));
+file_put_contents('/evidence/merge-native.json',wp_json_encode(['passed'=>true,'assertions'=>$GLOBALS['merge_native_checks'],'export_batch_assertions'=>$GLOBALS['export_merge_batch_checks']??0,'synthetic'=>true,'real_wordpress_mysql'=>true,'php'=>PHP_VERSION,'wordpress'=>get_bloginfo('version'),'mysql'=>$wpdb->db_version(),'version'=>SN_VERSION,'production_touched'=>false,'original_rows_unchanged_by_merge'=>true,'runtime_sha256'=>SN_Invoice_Merge::runtime_digest()]));
 echo 'MERGE_NATIVE_TOTAL '.$GLOBALS['merge_native_checks'].PHP_EOL;

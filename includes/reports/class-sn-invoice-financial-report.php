@@ -73,13 +73,21 @@ final class SN_Invoice_Financial_Report
     }
 
     /** Fixed SQL identifiers only. Unknown filter values remain prepared values. */
-    public static function condition($db, string $status, string $alias = 'i'): array
+    public static function condition($db, string $status, string $alias = 'i', ?string $ledger_alias = null): array
     {
         if (!preg_match('/^[a-zA-Z0-9_]+$/D', $alias)) { throw new InvalidArgumentException('Invalid invoice alias'); }
-        $payments = class_exists('SN_Invoice_Merge') ? SN_Invoice_Merge::payment_source($db) : $db->prefix . 'sn_payments';
-        $confirmed = "EXISTS (SELECT 1 FROM {$payments} fp WHERE fp.invoice_id={$alias}.id AND fp.status IN ('approved','paid'))";
-        $has_ledger = "EXISTS (SELECT 1 FROM {$payments} fp WHERE fp.invoice_id={$alias}.id)";
-        $pending = "EXISTS (SELECT 1 FROM {$payments} fp WHERE fp.invoice_id={$alias}.id AND " . self::pending('fp') . ')';
+        if ($ledger_alias !== null && !preg_match('/^[a-zA-Z0-9_]+$/D',$ledger_alias)) { throw new InvalidArgumentException('Invalid ledger alias'); }
+        if ($ledger_alias !== null) {
+            // Same predicates, using the aggregate already joined by source().
+            $confirmed = "(COALESCE({$ledger_alias}.confirmed_count,0)>0)";
+            $has_ledger = "(COALESCE({$ledger_alias}.ledger_count,0)>0)";
+            $pending = "(COALESCE({$ledger_alias}.pending_count,0)>0)";
+        } else {
+            $payments = class_exists('SN_Invoice_Merge') ? SN_Invoice_Merge::payment_source($db) : $db->prefix . 'sn_payments';
+            $confirmed = "EXISTS (SELECT 1 FROM {$payments} fp WHERE fp.invoice_id={$alias}.id AND fp.status IN ('approved','paid'))";
+            $has_ledger = "EXISTS (SELECT 1 FROM {$payments} fp WHERE fp.invoice_id={$alias}.id)";
+            $pending = "EXISTS (SELECT 1 FROM {$payments} fp WHERE fp.invoice_id={$alias}.id AND " . self::pending('fp') . ')';
+        }
         // Cancellation is document/workflow state; payment_archived stays separately identifiable.
         $closed = self::closed($alias);
         $legacy_review = "({$alias}.status IN ('receipt_uploaded','pending_financial_approval','needs_finance_review') OR {$alias}.payment_status IN ('receipt_uploaded','pending_financial_approval','needs_finance_review') OR {$alias}.invoice_status IN ('receipt_uploaded','pending_financial_approval','needs_finance_review'))";
@@ -116,17 +124,29 @@ final class SN_Invoice_Financial_Report
         return $rows;
     }
 
-    private function source(string $where, bool $include_sources=false): string
+    private function source(string $where, bool $include_sources=false, ?array $invoice_ids=null): string
     {
         $p = $this->db->prefix;
         $invoices=class_exists('SN_Invoice_Merge')?SN_Invoice_Merge::invoice_source($this->db,$include_sources):$p.'sn_invoices';
-        $payments=class_exists('SN_Invoice_Merge')?SN_Invoice_Merge::payment_source($this->db):$p.'sn_payments';
+        $original_ids = $invoice_ids;
+        if ($invoice_ids !== null && class_exists('SN_Invoice_Merge') && SN_Invoice_Merge::installed()) {
+            SN_Invoice_Merge::preload($invoice_ids);
+            foreach ($invoice_ids as $id) {
+                $group = SN_Invoice_Merge::group($id);
+                if ($group && $group['state']==='active' && (int)$group['canonical_invoice_id']===$id) {
+                    $original_ids = array_merge($original_ids, SN_Invoice_Merge::member_ids($group));
+                }
+            }
+            $original_ids = array_values(array_unique($original_ids));
+        }
+        $payments=class_exists('SN_Invoice_Merge')?SN_Invoice_Merge::payment_source($this->db,$original_ids):$p.'sn_payments';
+        $payment_where = $invoice_ids === null ? '' : ' WHERE p.invoice_id IN ('.implode(',', $invoice_ids ?: [0]).')';
         $gateway = self::gateway('p'); $pending = self::pending('p');
         $confirmed = "p.status IN ('approved','paid')";
         $online = "p.pay_method IN ('online','gateway','zibal','zarinpal','asanpardakht')";
         $card = "p.pay_method IN ('card','card_to_card','receipt')";
         $amount = 'COALESCE(NULLIF(i.payment_total_amount,0),NULLIF(i.final_total,0),NULLIF(i.product_price,0),0)';
-        [$review] = self::condition($this->db,'needs_review');
+        [$review] = self::condition($this->db,'needs_review','i','f');
         // A stable normalized phone is used only for grouping; no customer record is changed.
         $phone = "COALESCE(i.customer_phone,'')";
         foreach (['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
@@ -156,14 +176,37 @@ final class SN_Invoice_Financial_Report
                 SUM(CASE WHEN {$confirmed} AND {$card} THEN p.amount ELSE 0 END) card_amount,
                 SUM(CASE WHEN {$confirmed} AND NOT COALESCE({$online},0) AND NOT COALESCE({$card},0) THEN p.amount ELSE 0 END) other_amount,
                 SUM(CASE WHEN p.status IN ('verified','reconcile_error') THEN p.amount ELSE 0 END) unapplied_amount
-                FROM {$payments} p GROUP BY p.invoice_id
+                FROM {$payments} p{$payment_where} GROUP BY p.invoice_id
             ) f ON f.invoice_id=i.id WHERE {$where}";
     }
 
+    /** Select a bounded keyset before aggregating any payment ledger rows. */
     public function invoices(string $where, array $args, int $after = 0, int $size = 200): array
     {
         $size = max(1, min(500, $size));
-        return $this->read('SELECT q.* FROM (' . $this->source($where) . ') q WHERE q.id>%d ORDER BY q.id ASC LIMIT %d', array_merge($args, [$after,$size]));
+        $invoices = class_exists('SN_Invoice_Merge') ? SN_Invoice_Merge::invoice_source($this->db) : $this->db->prefix.'sn_invoices';
+        $rows = []; $cursor = $after;
+        do {
+            $remaining = $size - count($rows);
+            $page = $this->read("SELECT i.id FROM {$invoices} i WHERE ({$where}) AND i.id>%d ORDER BY i.id ASC LIMIT %d", array_merge($args,[$cursor,$remaining]));
+            if (!$page) { break; }
+            $ids = array_map('intval', array_column($page,'id'));
+            $cursor = max($ids);
+            $marks = implode(',',array_fill(0,count($ids),'%d'));
+            // Reapply all filters; a row changed/deleted between reads cannot
+            // escape scope or stop the remaining export prematurely.
+            $batch = $this->read($this->source("({$where}) AND i.id IN ({$marks})",false,$ids).' ORDER BY i.id ASC', array_merge($args,$ids));
+            foreach ($batch as $row) { $rows[] = $row; }
+            if (count($page) < $remaining) { break; }
+        } while (count($rows) < $size);
+        return $rows;
+    }
+
+    /** Export needs names/branches, not an unused full seller financial summary. */
+    public function seller_ids(string $where, array $args): array
+    {
+        $invoices = class_exists('SN_Invoice_Merge') ? SN_Invoice_Merge::invoice_source($this->db) : $this->db->prefix.'sn_invoices';
+        return array_map('intval',array_column($this->read("SELECT DISTINCT {$this->seller} seller_id FROM {$invoices} i WHERE {$where}",$args),'seller_id'));
     }
 
     public function for_ids(array $ids): array

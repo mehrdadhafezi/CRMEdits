@@ -21,6 +21,7 @@ import stage_visibility_ci as stage_visibility_ci
 import stage_case_ci as stage_case_ci
 import invoice_merge_ci as invoice_merge_ci
 import stage_identifiers_ci as stage_identifiers_ci
+import invoice_export_ci as invoice_export_ci
 
 
 JOBS = {
@@ -153,7 +154,7 @@ def make_plan(pr, merge_sha, selection):
     invoice_reporting = not unknown and not tooling_only and invoice_report_ci.scope(pr["base"], pr["head"], paths)
     payment_tracking = not unknown and not tooling_only and tracking_ci.scope(pr["base"], pr["head"], paths)
     prepayment_edit = not unknown and not tooling_only and prepayment_ci.scope(pr["base"], pr["head"], paths)
-    finance_review = not unknown and not tooling_only and (stage_identifiers_ci.scope(pr["base"], pr["head"], paths) or finance_review_ci.scope(pr["base"], pr["head"], paths) or gateway_catalog_ci.scope(pr["base"], pr["head"], paths) or stage_visibility_ci.scope(pr["base"], pr["head"], paths) or stage_case_ci.scope(pr["base"], pr["head"], paths) or invoice_merge_ci.scope(pr["base"], pr["head"], paths))
+    finance_review = not unknown and not tooling_only and (invoice_export_ci.scope(pr["base"], pr["head"], paths) or stage_identifiers_ci.scope(pr["base"], pr["head"], paths) or finance_review_ci.scope(pr["base"], pr["head"], paths) or gateway_catalog_ci.scope(pr["base"], pr["head"], paths) or stage_visibility_ci.scope(pr["base"], pr["head"], paths) or stage_case_ci.scope(pr["base"], pr["head"], paths) or invoice_merge_ci.scope(pr["base"], pr["head"], paths))
     hr_native = not unknown and not tooling_only and (finance_review or prepayment_edit or payment_tracking or invoice_reporting or traceability or product_settings or gateway_manual or hr_ci.scope(pr["base"], pr["head"], paths))
     return {
         **pr, "merge": merge_sha, "risk": "UNKNOWN" if unknown else selection["risk"],
@@ -419,7 +420,9 @@ def main():
         verify_checkout(pr, os.environ["GITHUB_SHA"])
         selection = report(pr["base"], pr["head"], pr["target"])
         paths = {c["path"] for c in selection["changed_files"]}
-        if stage_identifiers_ci.scope(pr["base"], pr["head"], paths):
+        if invoice_export_ci.scope(pr["base"], pr["head"], paths):
+            invoice_export_ci.verify_hr_output("test-results/hr", os.environ["GITHUB_SHA"])
+        elif stage_identifiers_ci.scope(pr["base"], pr["head"], paths):
             stage_identifiers_ci.verify_hr_output("test-results/hr", os.environ["GITHUB_SHA"])
         elif invoice_merge_ci.scope(pr["base"], pr["head"], paths):
             invoice_merge_ci.verify_hr_output("test-results/hr", os.environ["GITHUB_SHA"])
@@ -451,7 +454,9 @@ def main():
     if stage == "verify-finance-output":
         verify_native_output(os.environ["SN_TEST_WORDPRESS"], os.environ["SN_TEST_BASELINE"], os.environ["GITHUB_SHA"],
                              Path("test-results/finance"), Path("dist"), gateway_manual=gateway_ci.payload_matches_revision(os.environ["GITHUB_SHA"]))
-        if stage_identifiers_ci.payload_matches_revision(os.environ["GITHUB_SHA"]):
+        if invoice_export_ci.payload_matches_revision(os.environ["GITHUB_SHA"]):
+            product_ci.verify_finance_output(Path("test-results/finance"), os.environ["SN_TEST_WORDPRESS"], version=invoice_export_ci.VERSION)
+        elif stage_identifiers_ci.payload_matches_revision(os.environ["GITHUB_SHA"]):
             product_ci.verify_finance_output(Path("test-results/finance"), os.environ["SN_TEST_WORDPRESS"], version=stage_identifiers_ci.VERSION)
         elif invoice_merge_ci.payload_matches_revision(os.environ["GITHUB_SHA"]):
             product_ci.verify_finance_output(Path("test-results/finance"), os.environ["SN_TEST_WORDPRESS"], version=invoice_merge_ci.VERSION)

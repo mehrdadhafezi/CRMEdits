@@ -475,9 +475,15 @@ final class SN_Invoice_Merge
     }
 
     /** Financial-event relation retains original identities/attribution, including stage-only approval. */
-    public static function payment_source($db): string
+    public static function payment_source($db, ?array $original_ids=null): string
     {
-        if (!self::installed()) { return $db->prefix.'sn_payments'; }
+        // A bounded report supplies whole canonical families. The default
+        // relation and every financial write/callback caller remain unchanged.
+        $ids = $original_ids === null ? null : array_values(array_unique(array_filter(array_map('intval',$original_ids),static fn($id)=>$id>0)));
+        $set = $ids === null ? '' : implode(',', $ids ?: [0]);
+        if (!self::installed()) { return $ids === null ? $db->prefix.'sn_payments' : "(SELECT * FROM {$db->prefix}sn_payments WHERE invoice_id IN ({$set}))"; }
+        $physical_where = $ids === null ? '' : " WHERE mp.invoice_id IN ({$set})";
+        $approval_where = $ids === null ? '' : " AND ag.canonical_invoice_id IN ({$set})";
         $p=$db->prefix.'sn_payments'; $i=$db->prefix.'sn_invoices'; $s=self::table('sources'); $g=self::table('groups'); $e=self::table('events');
         $fields=[]; $admin=[];
         foreach (self::columns($db,'sn_payments') as $col) {
@@ -488,8 +494,8 @@ final class SN_Invoice_Merge
         }
         return '(SELECT '.implode(',',$fields).",mp.invoice_id original_invoice_id,oi.seller_id original_seller_id,'payment' event_kind,CONCAT('payment:',mp.id) event_key,mp.id*2 merge_cursor,CASE WHEN mg.id IS NOT NULL OR rg.id IS NOT NULL THEN 1 ELSE 0 END is_merged_event
             FROM {$p} mp INNER JOIN {$i} oi ON oi.id=mp.invoice_id LEFT JOIN {$s} ms ON ms.source_invoice_id=mp.invoice_id
-            LEFT JOIN {$g} mg ON mg.id=ms.merge_id AND mg.state='active' LEFT JOIN {$g} rg ON rg.canonical_invoice_id=mp.invoice_id AND rg.state='active'
-            UNION ALL SELECT ".implode(',',$admin).",me.original_invoice_id,me.original_seller_id,'stage_approval',me.event_key,me.id*2+1,1 FROM {$e} me INNER JOIN {$g} ag ON ag.id=me.merge_id AND ag.state='active' WHERE me.kind='stage_approval' AND me.counted=1)";
+            LEFT JOIN {$g} mg ON mg.id=ms.merge_id AND mg.state='active' LEFT JOIN {$g} rg ON rg.canonical_invoice_id=mp.invoice_id AND rg.state='active'{$physical_where}
+            UNION ALL SELECT ".implode(',',$admin).",me.original_invoice_id,me.original_seller_id,'stage_approval',me.event_key,me.id*2+1,1 FROM {$e} me INNER JOIN {$g} ag ON ag.id=me.merge_id AND ag.state='active' WHERE me.kind='stage_approval' AND me.counted=1{$approval_where})";
     }
 
     public static function observation_pending(array $g): bool

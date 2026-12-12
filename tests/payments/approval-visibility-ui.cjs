@@ -25,6 +25,8 @@ function harness() {
     removeClass() { return this; }, addClass() { return this; }, filter() { return this; }, attr() { return this; }
   });
   function $(selector) { return collection(selector); }
+  // This DOM harness supplies its own transport; retain shared prefilter registration.
+  $.ajaxPrefilter = () => {};
   $.ajax = () => {
     requests++;
     const xhr = { readyState: 4, done(fn) { fn(response); return this; }, fail() { return this; } };
@@ -42,6 +44,8 @@ const start = supervisorSource.indexOf('/* SN 1.0.128 supervisor invoice tab:');
 const end = supervisorSource.indexOf('/* SN 1.0.67 finance review hard fix:', start);
 assert(start >= 0 && end > start, 'Production supervisor invoice module must exist');
 const h = harness();
+// The production panel loads its shared stage renderer before this module.
+vm.runInContext(fs.readFileSync(path.join(root, 'assets/js/payment-transactions.js'), 'utf8'), h.context);
 vm.runInContext(supervisorSource.slice(start, end), h.context);
 const partial = { id: 1, invoice_code: 'SYN-PARTIAL', status: 'pending_financial_approval', payment_status: 'pending_financial_approval',
   status_label: 'بخشی از واریزی تأیید شده؛ مانده فاکتور تسویه نشده', final_total: 1000,
