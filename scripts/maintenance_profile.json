@@ -540,7 +540,10 @@
     "scripts/test-hr-integration.sh",
     "scripts/test-invoice-export.py",
     "scripts/test-invoice-merge.py",
+    "scripts/test-invoice-reporting.sh",
     "scripts/test-maintenance.py",
+    "scripts/test-payment-tracking.sh",
+    "scripts/test-prepayment-edit.sh",
     "tests/fast_track/test_invoice_export_ci.py",
     "tests/fast_track/test_maintenance_ci.py",
     "tests/hr/browser.cjs",
@@ -648,7 +651,7 @@
     },
     {
       "path": "scripts/test-invoice-reporting.sh",
-      "sha256": "356ff76af0aec5df28c1dea9dde717e4eb1e4d4e307ce8ac6f5f3056ac87d531"
+      "sha256": "72855e65fbdb292195e0200e2e74d290de2cf3b3e1e92bb67c5cb858e42d7357"
     },
     {
       "path": "scripts/test-maintenance.py",
@@ -656,7 +659,7 @@
     },
     {
       "path": "scripts/test-payment-tracking.sh",
-      "sha256": "b2863b2fb3e89a2b8b43e1f7d0c20f47b66ebd011d9e3421a7169255128c1a69"
+      "sha256": "54622ed6adc6d28dda7780c998ee2174ea8f6a1272660a43ef2f5df054b7cfc1"
     },
     {
       "path": "scripts/test-placeholder-email.py",
@@ -664,7 +667,7 @@
     },
     {
       "path": "scripts/test-prepayment-edit.sh",
-      "sha256": "28fe473759724a392dcaca9cbc5fc78648e8ce69c0a1bf827d88c25499064fe1"
+      "sha256": "0ccad6b418b961f01254bc43a1d16f9c6b988504eed99267511f1de4095a9398"
     },
     {
       "path": "scripts/traceability_ci.py",
@@ -680,7 +683,7 @@
     },
     {
       "path": "tests/fast_track/test_maintenance_ci.py",
-      "sha256": "eb1791c2c64e2b730dbd88fffde8c094ff659fe27d595b8017a66d63ece39451"
+      "sha256": "292db0d272f286403f4138052176f645c72a1673d3a18d2b50a4a41d40a4abb6"
     },
     {
       "path": "tests/fast_track/test_risk_report.py",

@@ -79,3 +79,11 @@ class MaintenanceProofTests(unittest.TestCase):
         for state in ['failure','skipped','cancelled',None]:
             jobs['maintenance']=state;self.assertEqual(result()['status'],'BLOCKED')
         jobs['maintenance']='success';plan['suites'].pop('maintenance-access');self.assertEqual(result()['status'],'BLOCKED')
+
+    def test_nested_report_tracking_and_editor_runners_require_exact_maintenance_payload(self):
+        for name in ['scripts/test-invoice-reporting.sh','scripts/test-payment-tracking.sh','scripts/test-prepayment-edit.sh']:
+            text=(ROOT/name).read_text();authorization=text.splitlines()[8]
+            self.assertIn('scripts/maintenance_ci.py authorize --revision "$GITHUB_SHA"',authorization)
+            self.assertIn('scripts/invoice_export_ci.py authorize --revision "$GITHUB_SHA"',authorization)
+            self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"',text)
+            self.assertLess(text.index('scripts/maintenance_ci.py'),text.index('mktemp -d'))
