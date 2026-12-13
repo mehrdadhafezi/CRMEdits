@@ -7,8 +7,11 @@ sys.path.insert(0,str(ROOT/'scripts'))
 import invoice_export_ci as gate
 import fast_track_ci
 
+BASE_252='4d74b01e2dd421d74d849e080cae33ec0da13c50'
+def historical(name):return subprocess.check_output(['git','show',BASE_252+':'+name],cwd=ROOT)
+
 class InvoiceExportProofTests(unittest.TestCase):
-    def members(self):return {'sales-network-v4/'+n:(ROOT/n).read_bytes() for n in gate.RUNTIME}
+    def members(self):return {'sales-network-v4/'+n:historical(n) for n in gate.RUNTIME}
     def test_unit_summary_is_not_an_additional_assertion(self):
         text='PASS synthetic\n'*96+'PASS 63 invoice financial reporting checks\nEXPORT_BATCH_TOTAL 33\n'
         self.assertEqual(gate.export_unit_assertions(text),96)
@@ -30,7 +33,7 @@ class InvoiceExportProofTests(unittest.TestCase):
         with patch.dict(gate.PROFILE,{'package_sha256':'0'*64}),patch.object(gate,'committed_members',return_value=self.members()):self.assertFalse(gate.payload_matches_revision('a'*40))
     def test_scope_pins_base_full_paths_and_validation_bytes(self):
         paths=set(gate.PROFILE['changed_paths'])
-        reader=lambda _,spec:(ROOT/spec.split(':',1)[1]).read_bytes()
+        reader=lambda _,spec:historical(spec.split(':',1)[1])
         with patch.object(gate,'payload_matches_revision',return_value=True),patch.object(gate,'git',side_effect=reader):
             self.assertTrue(gate.scope(gate.BASE,'a'*40,paths))
             self.assertFalse(gate.scope('b'*40,'a'*40,paths))

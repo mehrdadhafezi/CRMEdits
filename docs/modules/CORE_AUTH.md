@@ -119,3 +119,10 @@ R1 در 2026-11-12 فقط کد موجود نسخه 2.0.235 را مستند کر�
 Local 2.0.251 adds a delivery-only recipient guard for synthetic mobile-account
 email addresses. Account creation, login, Digits metadata and notification
 creation are unchanged. See [the scoped contract and test commands](../tasks/PLACEHOLDER_EMAIL_GUARD_251.md).
+
+Local 2.0.253 adds default-off maintenance access for the entire CRM, including
+customer/invoice URLs and existing sessions. Administrators retain recovery;
+explicit user selection never grants a role or working capability. Existing
+staff and customer sign-in handlers validate the target; original gateway return
+verification and background jobs continue. See [settings, endpoint/error contract,
+local test entry points and rollback](../tasks/CRM_MAINTENANCE_253.md).

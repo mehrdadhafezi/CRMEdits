@@ -35,7 +35,9 @@ def scope(base, head, paths):
                     for name, digest in PROFILE['validation_files'].items()))
 
 
-def verify_identity_output(output):
+def verify_identity_output(output, *, runtime=None, version=VERSION):
+    RUNTIME = runtime or globals()['RUNTIME']
+    VERSION = version
     root = Path(output)
     unit = completed(root, 'stage-identifiers-unit.json', 31)
     native = completed(root, 'stage-identifiers-native.json', 29)
@@ -67,14 +69,18 @@ def verify_identity_output(output):
             raise ValueError('Missing identity viewport proof')
 
 
-def verify_hr_output(output, merge):
+def verify_hr_output(output, merge, *, runtime=None, payload_verifier=None, version=VERSION, runtime_sha256=None, package_sha256=None):
+    RUNTIME = runtime or globals()['RUNTIME']
+    VERSION = version
+    RUNTIME_SHA256 = runtime_sha256 or globals()['RUNTIME_SHA256']
+    payload_verifier = payload_verifier or payload_matches_revision
     # This includes all prior Finance, access, ledger, MIS, lifecycle, historical
     # merge and authenticated HTTP/browser checks. New evidence is additive.
     prior.verify_hr_output(output, merge, runtime=RUNTIME,
-                           payload_verifier=payload_matches_revision, version=VERSION)
-    verify_identity_output(output)
-    verify_export_output(output, merge)
-    if git('rev-parse', 'HEAD').decode().strip() != merge or not payload_matches_revision(merge):
+                           payload_verifier=payload_verifier, version=VERSION)
+    verify_identity_output(output, runtime=RUNTIME, version=VERSION)
+    verify_export_output(output, merge, runtime=RUNTIME, version=VERSION, runtime_sha256=RUNTIME_SHA256, package_sha256=package_sha256)
+    if git('rev-parse', 'HEAD').decode().strip() != merge or not payload_verifier(merge):
         raise ValueError('Identity candidate changed after testing')
     (Path(output) / 'invoice-export-verified.json').write_text(json.dumps({
         'version': VERSION, 'merge': merge, 'runtime_sha256': RUNTIME_SHA256,
@@ -91,7 +97,11 @@ def export_unit_assertions(text):
     return 96
 
 
-def verify_export_output(output, merge):
+def verify_export_output(output, merge, *, runtime=None, version=VERSION, runtime_sha256=None, package_sha256=None):
+    RUNTIME = runtime or globals()['RUNTIME']
+    VERSION = version
+    RUNTIME_SHA256 = runtime_sha256 or globals()['RUNTIME_SHA256']
+    PACKAGE_SHA256 = package_sha256 or globals()['PACKAGE_SHA256']
     root = Path(output)
     row = completed(root / 'invoice-export', 'export.json', 96)
     mail = completed(root / 'invoice-export', 'mail.json', 46)
@@ -113,7 +123,9 @@ def verify_export_output(output, merge):
         raise ValueError('Current notification guard proof required')
 
 
-def write_unit_output(log, output):
+def write_unit_output(log, output, *, runtime=None, version=VERSION):
+    RUNTIME = runtime or globals()['RUNTIME']
+    VERSION = version
     text = Path(log).read_text()
     if len(re.findall(r'^PASS ', text, re.M)) != 31 or 'STAGE_IDENTITY_TOTAL 31' not in text.splitlines():
         raise ValueError('Incomplete identifier unit log')

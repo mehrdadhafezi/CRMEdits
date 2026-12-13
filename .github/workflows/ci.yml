@@ -110,6 +110,7 @@ jobs:
       finance: ${{ steps.plan.outputs.finance }}
       campaign_ui: ${{ steps.plan.outputs.campaign_ui }}
       hr_native: ${{ steps.plan.outputs.hr_native }}
+      maintenance: ${{ steps.plan.outputs.maintenance }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -181,12 +182,12 @@ jobs:
         run: bash scripts/test-hr-integration.sh
       - name: Run isolated canonical merge regression
         run: |
-          if python3 -B scripts/stage_identifiers_ci.py authorize --revision "$GITHUB_SHA" || python3 -B scripts/invoice_merge_ci.py authorize --revision "$GITHUB_SHA" || python3 -B scripts/invoice_export_ci.py authorize --revision "$GITHUB_SHA"; then
+          if python3 -B scripts/maintenance_ci.py authorize --revision "$GITHUB_SHA" || python3 -B scripts/stage_identifiers_ci.py authorize --revision "$GITHUB_SHA" || python3 -B scripts/invoice_merge_ci.py authorize --revision "$GITHUB_SHA" || python3 -B scripts/invoice_export_ci.py authorize --revision "$GITHUB_SHA"; then
             python3 -B scripts/test-invoice-merge.py
           fi
       - name: Run exact invoice export and notification regressions
         run: |
-          if python3 -B scripts/invoice_export_ci.py authorize --revision "$GITHUB_SHA"; then
+          if python3 -B scripts/maintenance_ci.py authorize --revision "$GITHUB_SHA" || python3 -B scripts/invoice_export_ci.py authorize --revision "$GITHUB_SHA"; then
             python3 -B scripts/test-invoice-export.py
           fi
       - name: Verify bounded HR evidence
@@ -220,9 +221,43 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  maintenance:
+    name: Maintenance access and installation regression
+    needs: plan
+    if: needs.plan.outputs.maintenance == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact candidate before provisioning
+        run: python3 -B scripts/maintenance_ci.py authorize --revision "$GITHUB_SHA"
+      - name: Prepare pinned public tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/maintenance-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          docker pull wordpress@sha256:848b03bb7b4b160e3a670454e8e928e309c9aaeb1c2584e917f42ab5197662e2
+          docker pull mysql@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+          docker pull wordpress@sha256:ab5fb76caa861f32c21e1d95a057f52007f4af7130fb16a0f68874dabe0549a4
+          docker pull mcr.microsoft.com/playwright@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
+      - name: Install exact ZIP, test access and rehearse rollback without external network
+        run: python3 -B scripts/test-maintenance.py --browser-tooling "$RUNNER_TEMP/maintenance-browser" --output test-results/maintenance/access.json
+      - name: Verify exact maintenance evidence
+        run: python3 -B scripts/maintenance_ci.py verify --revision "$GITHUB_SHA" --output test-results/maintenance
+      - name: Upload sanitized maintenance evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maintenance-${{ github.sha }}-${{ github.run_attempt }}
+          path: test-results/maintenance/*
+          if-no-files-found: error
+          retention-days: 14
+
   summary:
     name: Fast-Track readiness summary
-    needs: [plan, syntax, documentation, secrets, stable-pr-boundary, finance, campaign-ui, hr-native]
+    needs: [plan, syntax, documentation, secrets, stable-pr-boundary, finance, campaign-ui, hr-native, maintenance]
     if: ${{ always() && github.event_name == 'pull_request' }}
     permissions:
       contents: read
