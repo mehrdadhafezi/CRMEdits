@@ -21,3 +21,8 @@ add_action('wp_ajax_sn_maintenance_test_probe', static function(){
 });
 
 add_shortcode('sn_maintenance_test_nonce',static fn()=>'<span id="synthetic-nonce">'.esc_html(wp_create_nonce('sn_maintenance_test')).'</span>');
+
+add_action('init',static function(){
+ if(!headers_sent())header('X-Synthetic-Script: '.basename((string)($_SERVER['SCRIPT_FILENAME']??'')));
+},-2000);
+add_shortcode('sn_renamed_identity',static fn()=>'<script type="application/json" id="synthetic-login-identity">'.wp_json_encode(['id'=>get_current_user_id(),'nonce'=>wp_create_nonce('sn_public'),'logout'=>html_entity_decode(wp_logout_url(wp_login_url()),ENT_QUOTES,'UTF-8')]).'</script>');

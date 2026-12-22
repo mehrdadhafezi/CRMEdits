@@ -2,7 +2,7 @@
 /** Include only while the guarded native merge fixture has its active overlay. */
 if (PHP_SAPI !== 'cli' || !defined('SN_MERGE_TEST_SANDBOX') || SN_MERGE_TEST_SANDBOX !== true
     || wp_get_environment_type() !== 'local' || !preg_match('/^sn_case_[a-f0-9]+_test$/D', DB_NAME)
-    || realpath(ABSPATH) !== '/var/www/html' || SN_VERSION !== '2.0.253'
+    || realpath(ABSPATH) !== '/var/www/html' || SN_VERSION !== '2.0.254'
     || getenv('SN_INVOICE_MERGE_LOCAL') !== 'YES' || file_exists('/home/payasetareh')
     || !function_exists('mn_ok') || !SN_Invoice_Merge::installed()) {
     throw new RuntimeException('Active disposable synthetic merge fixture required');

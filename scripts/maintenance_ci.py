@@ -31,7 +31,11 @@ def scope(base, head, paths):
                     for name, digest in VALIDATION.items()))
 
 
-def verify_output(output, revision):
+def verify_output(output, revision, *, runtime=None, version=VERSION, package_sha256=None, payload_verifier=None):
+    RUNTIME = runtime or globals()['RUNTIME']
+    VERSION = version
+    PACKAGE_SHA256 = package_sha256 or globals()['PACKAGE_SHA256']
+    payload_verifier = payload_verifier or payload_matches_revision
     root = Path(output)
     row = json.loads((root / 'access.json').read_text())
     if (row.get('passed') is not True or row.get('synthetic') is not True
@@ -51,14 +55,19 @@ def verify_output(output, revision):
         picture=root/name
         if not picture.is_file() or picture.stat().st_size<1000 or picture.read_bytes()[:8]!=b'\x89PNG\r\n\x1a\n':
             raise ValueError('Missing maintenance UI proof')
-    if git('rev-parse','HEAD').decode().strip()!=revision or not payload_matches_revision(revision):
+    if git('rev-parse','HEAD').decode().strip()!=revision or not payload_verifier(revision):
         raise ValueError('Maintenance installation differs from checkout')
 
 
 export_unit_assertions = prior.export_unit_assertions
 
-def verify_hr_output(output, revision):
-    prior.verify_hr_output(output, revision, runtime=RUNTIME, payload_verifier=payload_matches_revision,
+def verify_hr_output(output, revision, *, runtime=None, version=VERSION, runtime_sha256=None, package_sha256=None, payload_verifier=None):
+    RUNTIME = runtime or globals()['RUNTIME']
+    VERSION = version
+    RUNTIME_SHA256 = runtime_sha256 or globals()['RUNTIME_SHA256']
+    PACKAGE_SHA256 = package_sha256 or globals()['PACKAGE_SHA256']
+    payload_verifier = payload_verifier or payload_matches_revision
+    prior.verify_hr_output(output, revision, runtime=RUNTIME, payload_verifier=payload_verifier,
                            version=VERSION, runtime_sha256=RUNTIME_SHA256, package_sha256=PACKAGE_SHA256)
 
 

@@ -7,8 +7,11 @@ sys.path.insert(0,str(ROOT/'scripts'))
 import maintenance_ci as gate
 import fast_track_ci as orchestrator
 
+BASE_253='ff58009432cd7b50341c65268d49a18cd853fd8a'
+def historical(name):return subprocess.check_output(['git','show',BASE_253+':'+name],cwd=ROOT)
+
 class MaintenanceProofTests(unittest.TestCase):
-    def members(self):return {'sales-network-v4/'+n:(ROOT/n).read_bytes() for n in gate.RUNTIME}
+    def members(self):return {'sales-network-v4/'+n:historical(n) for n in gate.RUNTIME}
     def fixture(self,root):
         data=dict(passed=True,synthetic=True,version='2.0.253',merge='a'*40,package_sha256=gate.PACKAGE_SHA256,
                   unit_assertions=64,http_ui_assertions=78,real_gateway_calls=0,real_email_sms_sent=False,
@@ -33,7 +36,7 @@ class MaintenanceProofTests(unittest.TestCase):
         forged={n.removeprefix('sales-network-v4/'):hashlib.sha256(b).hexdigest() for n,b in members.items()}
         with patch.object(gate,'RUNTIME',forged),patch.object(gate,'committed_members',return_value=members):self.assertFalse(gate.payload_matches_revision('a'*40))
     def test_scope_base_paths_and_validation_bytes_bound(self):
-        paths=set(gate.PROFILE['changed_paths']);reader=lambda _,spec:(ROOT/spec.split(':',1)[1]).read_bytes()
+        paths=set(gate.PROFILE['changed_paths']);reader=lambda _,spec:historical(spec.split(':',1)[1])
         with patch.object(gate,'git',side_effect=reader),patch.object(gate,'payload_matches_revision',return_value=True):
             self.assertTrue(gate.scope(gate.BASE,'a'*40,paths))
             self.assertFalse(gate.scope('b'*40,'a'*40,paths));self.assertFalse(gate.scope(gate.BASE,'a'*40,paths|{'unknown.php'}))

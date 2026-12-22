@@ -69,10 +69,44 @@ final class SN_Maintenance
         return $prefix !== '' && $prefix !== '/' && str_starts_with(trailingslashit($path), trailingslashit($prefix));
     }
 
+    private static function wordpress_login_route(): bool
+    {
+        if (self::script('wp-login.php')) { return true; }
+        if (is_admin() || wp_doing_ajax() || (defined('XMLRPC_REQUEST') && XMLRPC_REQUEST)) { return false; }
+        // Renamed login plugins dispatch wp-login.php from index.php at wp_loaded.
+        // Reuse the filtered WordPress URL, not a hardcoded slug or SCRIPT_FILENAME.
+        $url = wp_login_url();
+        $host = (string)wp_parse_url($url, PHP_URL_HOST);
+        if ($host === '' || strcasecmp($host, (string)wp_parse_url(home_url(), PHP_URL_HOST)) !== 0
+            || !in_array(strtolower((string)wp_parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)) { return false; }
+        $path = untrailingslashit(rawurldecode((string)wp_parse_url($url, PHP_URL_PATH)));
+        $request = untrailingslashit(rawurldecode((string)wp_parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH)));
+        if ($path !== $request) { return false; }
+        $fixed = [];
+        parse_str((string)wp_parse_url($url, PHP_URL_QUERY), $fixed);
+        if (($path === '' || $path === '/') && !$fixed) { return false; }
+        foreach ($fixed as $key => $value) {
+            if (!is_string($value) || !isset($_GET[$key]) || !is_string($_GET[$key]) || wp_unslash($_GET[$key]) !== $value) { return false; }
+        }
+        return true;
+    }
+
+    private static function wordpress_login_parameters(): bool
+    {
+        if (isset($_REQUEST['action']) && !is_string($_REQUEST['action'])) { return false; }
+        if (!in_array(self::scalar($_REQUEST, 'action'), ['', 'login', 'logout'], true)) { return false; }
+        if (self::script('wp-login.php')) { return true; }
+        $fixed = [];
+        parse_str((string)wp_parse_url(wp_login_url(), PHP_URL_QUERY), $fixed);
+        $keys = array_merge(array_keys($fixed), ['action','redirect_to','reauth','loggedout','checkemail','wp_lang','interim-login','customize-login','_wpnonce','login','testcookie']);
+        foreach ($_GET as $key => $value) { if (!is_string($value) || !in_array($key, $keys, true)) { return false; } }
+        return in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET','POST','HEAD'], true);
+    }
+
     private static function login_request(): bool
     {
         $action = self::scalar($_REQUEST, 'action');
-        if (self::script('wp-login.php')) { return in_array($action, ['', 'login', 'logout'], true); }
+        if (self::wordpress_login_route()) { return self::wordpress_login_parameters(); }
         if (self::script('wp-admin/admin-post.php')) {
             $logins = ['sn_seller_login', 'sn_financial_login', 'sn_my_panel_login', 'sn_unified_login', 'sn_supervisor_login', 'sn_sales_manager_login'];
             if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && in_array($action, $logins, true)) { return true; }
@@ -119,6 +153,15 @@ final class SN_Maintenance
         if (!self::settings()['enabled'] || self::server_job()) { return; }
         nocache_headers();
         if (self::allowed()) { return; }
+        if (self::wordpress_login_route()) {
+            if (self::wordpress_login_parameters()) {
+                // Core's default action is login. Renamed-login plugins may otherwise
+                // redirect a denied existing session to blocked wp-admin before reauth.
+                if (is_user_logged_in() && !isset($_REQUEST['action'])) { $_REQUEST['action'] = 'login'; }
+                return;
+            }
+            self::deny();
+        }
         if (self::gateway_return() && function_exists('sn_bootstrap_plugin_instance')) {
             // All authority, signature, amount, stage and replay checks remain
             // in the original handler, which finishes with a safe redirect.
@@ -133,6 +176,7 @@ final class SN_Maintenance
     public static function guard_front(): void
     {
         if (!self::settings()['enabled'] || self::server_job() || self::allowed()) { return; }
+        if (self::wordpress_login_route() && self::wordpress_login_parameters()) { return; }
         // A forged REST-looking URL must not fall through to a normal page.
         if (self::login_request() && !is_user_logged_in()) { return; }
         self::deny();

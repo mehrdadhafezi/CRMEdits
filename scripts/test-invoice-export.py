@@ -6,7 +6,9 @@ repo=parent/'runtime';repo.mkdir()
 revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=source).decode().strip()
 import invoice_export_ci as gate
 import maintenance_ci
-if maintenance_ci.payload_matches_revision(revision):gate=maintenance_ci
+import maintenance_login_ci
+if maintenance_login_ci.payload_matches_revision(revision):gate=maintenance_login_ci
+elif maintenance_ci.payload_matches_revision(revision):gate=maintenance_ci
 if not gate.payload_matches_revision(revision):raise RuntimeError('Exact reviewed invoice-export payload required')
 with zipfile.ZipFile(io.BytesIO(subprocess.check_output(['git','archive','--format=zip','9a2cb256c00bd764ebc8edf865c1f511dca5376f'],cwd=source))) as archive:
  for n in archive.namelist():
