@@ -3,7 +3,7 @@
 if (PHP_SAPI !== 'cli' || !defined('SN_MAINTENANCE_TEST_SANDBOX') || SN_MAINTENANCE_TEST_SANDBOX !== true
     || WP_ENVIRONMENT_TYPE !== 'local' || DB_HOST !== 'maintenance-db:3306'
     || !preg_match('/^sn_maintenance_[a-f0-9]+_test$/D',DB_NAME) || realpath(ABSPATH) !== '/var/www/html'
-    || SN_VERSION !== '2.0.253' || file_exists('/home/payasetareh')) { throw new RuntimeException('Wrong synthetic target'); }
+    || SN_VERSION !== '2.0.254' || file_exists('/home/payasetareh')) { throw new RuntimeException('Wrong synthetic target'); }
 global $wpdb;
 function mm_rows(): array {
     global$wpdb;$all=[];

@@ -7,8 +7,8 @@ if(PHP_SAPI!=='cli'||!defined('SN_MAINTENANCE_TEST_SANDBOX')||!SN_MAINTENANCE_TE
 global $wpdb;
 $phase=$args[0]??'';
 if($phase==='baseline'){
- if(SN_VERSION!=='2.0.252'||class_exists('SN_Maintenance')||get_option('sn_maintenance_settings',null)!==null)throw new RuntimeException('Fresh 252 baseline required');
- echo 'PASS maintenance absent from installed 252 baseline'.PHP_EOL;return;
+ if(SN_VERSION!=='2.0.253'||!class_exists('SN_Maintenance')||get_option('sn_maintenance_settings',null)!==null)throw new RuntimeException('Fresh 253 baseline required');
+ echo 'PASS maintenance default-off on installed 253 baseline'.PHP_EOL;return;
 }
 function ml_digest():string{
  global$wpdb;$rows=[];
@@ -18,13 +18,13 @@ function ml_digest():string{
  $rows['settings']=get_option('sn_maintenance_settings');return hash('sha256',wp_json_encode($rows));
 }
 if($phase==='snapshot'){
- if(SN_VERSION!=='2.0.253')throw new RuntimeException('Candidate required');
+ if(SN_VERSION!=='2.0.254')throw new RuntimeException('Candidate required');
  $f=json_decode(file_get_contents('/evidence/private-fixture.json'),true);$s=SN_Maintenance::settings();$s['enabled']=true;$s['users']=[$f['actors']['allowed']['id']];update_option(SN_Maintenance::OPTION,$s,false);
  file_put_contents('/evidence/private-lifecycle.json',wp_json_encode(['digest'=>ml_digest()]));
 }elseif(in_array($phase,['rollback','restored'],true)){
- $version=$phase==='rollback'?'2.0.252':'2.0.253';if(SN_VERSION!==$version)throw new RuntimeException('Unexpected lifecycle version');
+ $version=$phase==='rollback'?'2.0.253':'2.0.254';if(SN_VERSION!==$version)throw new RuntimeException('Unexpected lifecycle version');
  $saved=json_decode(file_get_contents('/evidence/private-lifecycle.json'),true);if(ml_digest()!==$saved['digest'])throw new RuntimeException('Code swap changed data, settings or permissions');
- if($phase==='rollback'&&class_exists('SN_Maintenance'))throw new RuntimeException('Rollback must remove the gate code');
+ if($phase==='rollback'&&!class_exists('SN_Maintenance'))throw new RuntimeException('Rollback must restore the baseline maintenance class');
  if($phase==='restored'){$s=SN_Maintenance::settings();if(!$s['enabled'])throw new RuntimeException('Maintenance choice lost');$s['enabled']=false;update_option(SN_Maintenance::OPTION,$s,false);}
 }else{throw new RuntimeException('Unknown lifecycle phase');}
 echo 'PASS code-only '.$phase.' preserves financial rows, membership, capabilities and settings'.PHP_EOL;

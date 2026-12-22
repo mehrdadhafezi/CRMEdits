@@ -126,3 +126,8 @@ explicit user selection never grants a role or working capability. Existing
 staff and customer sign-in handlers validate the target; original gateway return
 verification and background jobs continue. See [settings, endpoint/error contract,
 local test entry points and rollback](../tasks/CRM_MAINTENANCE_253.md).
+
+Version 2.0.254 recognizes the filtered WordPress login URL before renamed-login
+plugins dispatch it from index.php, and keeps an unlisted existing session on the
+normal reauthentication action. Target account/cookie checks remain authoritative.
+See [the renamed-login regression and recovery contract](../tasks/MAINTENANCE_LOGIN_254.md).
